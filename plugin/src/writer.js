@@ -1,4 +1,5 @@
 'use strict';
+const { tr } = require('./i18n');
 const { div, notify, act } = require('./ui');
 const { bodyText, count, clamp } = require('./core');
 const { renderWriting, reading, updateChapter } = require('./writing-ui');
@@ -34,10 +35,10 @@ class Writer {
   async open(doc, cursor = null) {
     const v = this.v, { workspace } = v.app;
     if (this.switching) return;
-    if (v.review.busy) throw Error('请先完成审阅');
-    if (!v.chapters().some(d => d.rel_path === doc.rel_path)) throw Error('请选择当前作品的正文');
+    if (v.review.busy) throw Error(tr('请先完成审阅'));
+    if (!v.chapters().some(d => d.rel_path === doc.rel_path)) throw Error(tr('请选择当前作品的正文'));
     const file = v.fileFor(doc);
-    if (!file) throw Error('找不到章节，请更新索引');
+    if (!file) throw Error(tr('找不到章节，请更新索引'));
     validateFile(v.vaultBase(), v.activeProject(), doc, file);
     this.space?.restore();
     const entering = !this.active;
@@ -57,7 +58,7 @@ class Writer {
         leaf = this.imm.leaf;
       }
       const initial = await v.app.vault.read(file);
-      if (v.closed || v.epoch !== epoch) throw Error('作品已切换');
+      if (v.closed || v.epoch !== epoch) throw Error(tr('作品已切换'));
       release = this.cover(!entering);
       if (entering) leaf = workspace.getLeaf('tab');
       await leaf.openFile(file, { active: !entering, state: { mode: 'source' } });
@@ -65,7 +66,7 @@ class Writer {
         const state = leaf.getViewState();
         await leaf.setViewState({ ...state, active: !entering, state: { ...state.state, mode: 'source' } });
       }
-      if (v.closed || v.epoch !== epoch || !leaf.view?.editor || leaf.view.file?.path !== file.path) throw Error('未能打开原生编辑器');
+      if (v.closed || v.epoch !== epoch || !leaf.view?.editor || leaf.view.file?.path !== file.path) throw Error(tr('未能打开原生编辑器'));
       if (entering) {
         const root = div(v.doc.body, 'ns-native-imm ns-surface');
         const cancel = new AbortController();
@@ -168,21 +169,21 @@ class Writer {
     const normal = value => value.replace(/\r\n/g, '\n');
     const disk = await this.v.app.vault.read(imm.file);
     if (normal(disk) !== normal(text)) {
-      if (!imm.dirty || normal(disk) !== normal(imm.baseline)) throw Error('文件在编辑器外发生更改，请先检查原文。');
-      if (this.editor.getValue() !== text) throw Error('正在输入，请稍后再切换');
+      if (!imm.dirty || normal(disk) !== normal(imm.baseline)) throw Error(tr('文件在编辑器外发生更改，请先检查原文。'));
+      if (this.editor.getValue() !== text) throw Error(tr('正在输入，请稍后再切换'));
       await imm.leaf.view.save();
     }
     const saved = await this.v.app.vault.read(imm.file);
-    if (normal(saved) !== normal(this.editor.getValue())) throw Error('保存未完成，编辑器将保持打开。');
+    if (normal(saved) !== normal(this.editor.getValue())) throw Error(tr('保存未完成，编辑器将保持打开。'));
     imm.baseline = saved; imm.dirty = false;
     this.v.updateCount(imm.doc, saved);
-    this.status('已保存');
+    this.status(tr('已保存'));
   }
   changed(editor, info) {
     const imm = this.imm;
     if (!imm || this.switching || editor !== this.editor || info.file?.path !== imm.file?.path) return;
     imm.dirty = true;
-    this.status('保存中');
+    this.status(tr('保存中'));
     clearTimeout(imm.countTimer);
     imm.countTimer = setTimeout(() => this.updateStats(), 160);
     if (this.options.typewriter && !imm.reading) {
@@ -203,10 +204,10 @@ class Writer {
       if (this.imm !== imm || imm.file !== file) return;
       const matched = text.replace(/\r\n/g, '\n') === this.editor?.getValue().replace(/\r\n/g, '\n');
       if (matched || !imm.dirty) imm.baseline = text;
-      if (matched) { imm.dirty = false; this.status('已保存'); }
+      if (matched) { imm.dirty = false; this.status(tr('已保存')); }
       this.v.updateCount(imm.doc, text);
       this.updateStats();
-    } catch (e) { this.status('请核对文件'); }
+    } catch (e) { this.status(tr('请核对文件')); }
   }
   status(text) {
     const node = this.imm?.root.querySelector('.ns-save-status');
@@ -217,10 +218,10 @@ class Writer {
     if (!imm || !this.editor) return;
     const text = bodyText(this.editor.getValue());
     const n = count(Array.from(text).length);
-    for (const node of imm.root.querySelectorAll('.ns-ni-wc')) node.textContent = n + ' 字';
+    for (const node of imm.root.querySelectorAll('.ns-ni-wc')) node.textContent = n + tr(' 字');
     const para = imm.root.querySelector('.ns-para');
-    if (para) para.textContent = count(text.split('\n').filter(x => x.trim()).length) + ' 个非空行';
-    this.status(imm.dirty ? '保存中' : '已保存');
+    if (para) para.textContent = count(text.split('\n').filter(x => x.trim()).length) + tr(' 个非空行');
+    this.status(imm.dirty ? tr('保存中') : tr('已保存'));
   }
 
   refreshCatalog() {

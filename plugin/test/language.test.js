@@ -1,0 +1,31 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { setLanguage, tr, componentLabel } = require('../src/i18n');
+const { loadSettings, chapterFileName, chapterName } = require('../src/core');
+const { definitions } = require('../src/layout');
+const { loadSpace } = require('../src/writing-layout');
+
+test('switching the language preserves component IDs, user text and manuscript paths', t => {
+  t.after(()=>setLanguage('zh'));
+  const project={name:'笔记'};
+  const layout={custom:[{name:'笔记',type:'notes'}],notes:{作品相关:'保存',笔记:'笔记'}};
+  const state=loadSpace(undefined,{chapters:true,memory:true});
+  const canonical=definitions(project,layout);
+  assert.equal(loadSettings({language:'unsupported'}).language,'zh');
+  assert.equal(loadSettings({language:'en'}).language,'en');
+  setLanguage('en');
+  assert.equal(tr('界面语言'),'Interface language');
+  assert.equal(tr('constructor'),'constructor');
+  assert.equal(componentLabel(canonical.find(w=>w.global)),'References');
+  assert.equal(componentLabel(canonical.find(w=>w.name==='笔记')),'笔记');
+  assert.deepEqual(definitions(project,layout),canonical);
+  assert.deepEqual(loadSpace(state),state);
+  assert.equal(chapterName({chapter_no:2,title:'笔记'}),'Chapter 2 · 笔记');
+  assert.equal(chapterFileName(2,'笔记'),'正文/第0002章-笔记.md');
+  assert.equal(chapterFileName(2,'Harbor',true),'Chapters/Chapter 0002 - Harbor.md');
+  assert.equal(chapterName({chapter_no:2,title:'Chapter 2 · Harbor'}),'Chapter 2 · Harbor');
+  assert.equal(layout.notes.作品相关,'保存');
+  setLanguage('zh');
+  assert.equal(componentLabel(canonical.find(w=>w.global)),'作品相关');
+});

@@ -1,4 +1,5 @@
 'use strict';
+const { tr, componentLabel } = require('./i18n');
 const { pointWidget } = require('./assistant-context');
 const { div, el, span, icon, button, tool, drag, confirmAction, empty, notify, check } = require('./ui');
 const { definitions, changeLayout, knownType, widgetType, arrange } = require('./layout');
@@ -17,57 +18,57 @@ function update(v, action, args) {
 }
 function renderComponents(v, page) {
   const header = div(page, 'ns-page-heading');
-  el(header, 'h1', 'ns-heading', '组件中心');
+  el(header, 'h1', 'ns-heading', tr('组件中心'));
   div(header, 'ns-space');
-  button(header, '添加组件', 'plus', () => editWidget(v), 'ns-primary');
+  button(header, tr('添加组件'), 'plus', () => editWidget(v), 'ns-primary');
   const p = v.activeProject();
   const widgets = definitions(p, v.layout());
   const top = div(page, 'ns-row ns-wrap');
-  div(top, 'ns-detail', '《' + p.name + '》 · 已启用 ' + widgets.filter(w => w.enabled).length + ' 个组件');
+  div(top, 'ns-detail', '《' + p.name + tr('》 · 已启用 ') + widgets.filter(w => w.enabled).length + tr(' 个组件'));
   div(top, 'ns-space');
-  button(top, '查看工作台', 'arrow-up-right', () => v.go('desk'), 'ns-quiet');
+  button(top, tr('查看工作台'), 'arrow-up-right', () => v.go('desk'), 'ns-quiet');
   const list = div(page, 'ns-block');
   for (const w of widgets) {
     const row = div(list, 'ns-line');
-    tool(row,'sparkles','指定给助手',pointWidget(v.assistant,row,w),'ns-point-button');
+    tool(row,'sparkles',tr('指定给助手'),pointWidget(v.assistant,row,w),'ns-point-button');
     const [type, glyph] = widgetType(w.type);
     icon(row, glyph);
     const label = div(row, 'ns-grow');
-    div(label, 'ns-line-title', w.name);
-    div(label, 'ns-detail', type + ' · ' + (w.global ? '全局作品组件' : w.builtin ? '预置' : '自定义') +
-      (w.type === 'library' ? ' · ' + (w.sourceError ? '请修复范围' : sourceLabel(w.source)) : ''));
-    if (w.global) tool(row,'sliders-horizontal','设置本书资料范围',()=>editWidget(v,w));
+    div(label, 'ns-line-title', componentLabel(w));
+    div(label, 'ns-detail', type + ' · ' + (w.global ? tr('全局作品组件') : w.builtin ? tr('预置') : tr('自定义')) +
+      (w.type === 'library' ? ' · ' + (w.sourceError ? tr('请修复范围') : sourceLabel(w.source)) : ''));
+    if (w.global) tool(row,'sliders-horizontal',tr('设置本书资料范围'),()=>editWidget(v,w));
     if (!w.builtin) {
-      tool(row, 'pencil', '编辑组件', () => editWidget(v, w));
-      tool(row, 'trash-2', '移除组件', async () => {
-        if (await confirmAction(v.app, '移除「' + w.name + '」', '将一并移除这张卡片上的内容。可在修改记录中撤销。', '移除')) {
+      tool(row, 'pencil', tr('编辑组件'), () => editWidget(v, w));
+      tool(row, 'trash-2', tr('移除组件'), async () => {
+        if (await confirmAction(v.app, tr('移除「') + componentLabel(w) + '」', tr('将一并移除这张卡片上的内容。可在修改记录中撤销。'), tr('移除'))) {
           await v.review.layout('remove', { name: w.name }, null, true);
         }
       });
     }
     const cb = check(row, '', w.enabled, async value => { await update(v, 'toggle', { name: w.name, value }); v.render(); });
-    cb.setAttribute('aria-label', '启用' + w.name);
-    cb.title='仅控制工作台显示，沉浸写作可独立调整';
+    cb.setAttribute('aria-label', tr('启用') + componentLabel(w));
+    cb.title=tr('仅控制工作台显示，沉浸写作可独立调整');
   }
 }
 
 function renderDesk(v, page) {
   const head = div(page, 'ns-page-heading');
-  el(head, 'h1', 'ns-heading', '创作工作台');
+  el(head, 'h1', 'ns-heading', tr('创作工作台'));
   div(head, 'ns-space'); timelineSelect(v, head);
-  button(head, '添加组件', 'plus', () => editWidget(v), 'ns-primary');
+  button(head, tr('添加组件'), 'plus', () => editWidget(v), 'ns-primary');
   const row = div(page, 'ns-row ns-wrap ns-desk-row');
-  button(row, v.lastDoc ? chapterName(v.lastDoc) : '写第一章', 'pen-line', () => v.openImmersive(), 'ns-quiet ns-continue');
+  button(row, v.lastDoc ? chapterName(v.lastDoc) : tr('写第一章'), 'pen-line', () => v.openImmersive(), 'ns-quiet ns-continue');
   div(row, 'ns-space');
-  button(row, '自动排列', 'layout-grid', async () => {
+  button(row, tr('自动排列'), 'layout-grid', async () => {
     if (!v.layout().positions && !v.layout().sizes && !v.layout().collapsed) return;
     await v.review.layout('reset', {}, null, true);
   }, 'ns-quiet');
-  tool(row, 'settings-2', '管理组件', () => v.go('components'));
+  tool(row, 'settings-2', tr('管理组件'), () => v.go('components'));
   const widgets = definitions(v.activeProject(), v.layout()).filter(w => w.enabled);
   if (!widgets.length) {
-    const e = empty(page, 'blocks', '工作台是空的', '从组件中心选择要显示的内容。');
-    button(e, '选择组件', 'plus', () => v.go('components')); return;
+    const e = empty(page, 'blocks', tr('工作台是空的'), tr('从组件中心选择要显示的内容。'));
+    button(e, tr('选择组件'), 'plus', () => v.go('components')); return;
   }
   const boundary = div(page, 'ns-boundary');
   const canvas = div(boundary, 'ns-canvas');
@@ -88,10 +89,10 @@ function renderDesk(v, page) {
     const box = div(canvas, 'ns-widget');
     nodes.set(w.name, box);
     const bar = div(box, 'ns-widget-head');
-    const grip = tool(bar, 'grip-vertical', '拖动组件，或使用方向键移动', null, 'ns-grip');
+    const grip = tool(bar, 'grip-vertical', tr('拖动组件，或使用方向键移动'), null, 'ns-grip');
     icon(bar, widgetType(w.type)[1]);
-    span(bar, 'ns-widget-title', w.name);
-    tool(bar,'panel-right-open','在写作页打开 · '+w.name,async()=>{
+    span(bar, 'ns-widget-title', componentLabel(w));
+    tool(bar,'panel-right-open',tr('在写作页打开 · ')+componentLabel(w),async()=>{
       const project=v.activeProjectId;
       await v.openImmersive();
       const space=v.writer.space;
@@ -100,9 +101,9 @@ function renderDesk(v, page) {
         else space.open({kind:'widget',key:w.name},'right');
       }
     });
-    const ask=tool(bar,'sparkles','指定这张卡片或笔记选区',pointWidget(v.assistant,box,w),'ns-point-button');
+    const ask=tool(bar,'sparkles',tr('指定这张卡片或笔记选区'),pointWidget(v.assistant,box,w),'ns-point-button');
     ask.onmousedown=e=>e.preventDefault();
-    tool(bar, w.collapsed ? 'chevron-down' : 'chevron-up', w.collapsed ? '展开' : '收起', async () => {
+    tool(bar, w.collapsed ? 'chevron-down' : 'chevron-up', w.collapsed ? tr('展开') : tr('收起'), async () => {
       await update(v, 'collapse', { name: w.name, value: !w.collapsed }); v.render();
     });
     const start = () => ({ x: box.offsetLeft, y: box.offsetTop, width: box.offsetWidth, height: box.offsetHeight });
@@ -128,14 +129,14 @@ function renderDesk(v, page) {
     if (!w.collapsed) {
       const body = div(box, 'ns-widget-content');
       try {
-        if (!knownType(w.type)) throw Error('当前版本不支持此组件类型。');
+        if (!knownType(w.type)) throw Error(tr('当前版本不支持此组件类型。'));
         widgetContent(v, w, body);
       } catch (error) {
         body.replaceChildren();
-        div(body, 'ns-detail ns-widget-error', '此卡片暂时无法显示。' + error.message);
-        button(body, '管理组件', 'settings-2', () => v.go('components'), 'ns-quiet');
+        div(body, 'ns-detail ns-widget-error', tr('此卡片暂时无法显示。') + error.message);
+        button(body, tr('管理组件'), 'settings-2', () => v.go('components'), 'ns-quiet');
       }
-      const handle = div(box, 'ns-size-grip'); handle.title = '拖动调整尺寸';
+      const handle = div(box, 'ns-size-grip'); handle.title = tr('拖动调整尺寸');
       drag(handle, start, (s, dx, dy) => {
         box.style.width = clamp(s.width + dx, Math.min(218, canvas.clientWidth), Math.min(900, canvas.clientWidth - s.x)) + 'px';
         box.style.height = clamp(s.height + dy, 150, Math.min(640, canvas.clientHeight - s.y)) + 'px';

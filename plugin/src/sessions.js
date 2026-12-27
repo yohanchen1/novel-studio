@@ -1,4 +1,5 @@
 'use strict';
+const { tr } = require('./i18n');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
@@ -31,7 +32,7 @@ function external(channel) {
   };
   for (const s of scopedRows(channel)) if (s.migrated) add(s);
   if (legacy && !original && legacyAgent===agentId) {
-    add({ sessionId: legacy, title:'旧版悬浮球会话', cwd:v.vaultBase() });
+    add({ sessionId: legacy, title:tr('旧版悬浮球会话'), cwd:v.vaultBase() });
   }
   for (const s of saved) if (s.agentId === agentId) add(s);
   for (const s of channel.remote || []) add(s);
@@ -58,7 +59,7 @@ function transcript(messages) {
       if (m.design) row.design = true;
       result.push(row);
     } else if (m.role === 'tool') {
-      result.push({ role:'tool', title:String(m.title || '工具调用').slice(0,240), status:String(m.status || '') });
+      result.push({ role:'tool', title:String(m.title || tr('工具调用')).slice(0,240), status:String(m.status || '') });
     } else if (m.role === 'plan' && Array.isArray(m.entries)) {
       result.push({ role:'plan', entries:m.entries.map(e => ({ status:e.status, content:e.content })) });
     } else if (m.role === 'system' && m.revision && /^\d+-[0-9a-f-]+$/.test(m.revision)) {
@@ -68,7 +69,7 @@ function transcript(messages) {
   return result;
 }
 function filename(settings, scope, sessionId) {
-  if (!scope || !sessionId) throw Error('缺少会话信息');
+  if (!scope || !sessionId) throw Error(tr('缺少会话信息'));
   return path.join(path.dirname(settings.dbPath), '.studio-sessions', digest(scope), digest(sessionId) + '.json');
 }
 const writes = new Map();
@@ -76,14 +77,14 @@ async function readStored(file, scope, sessionId) {
   try {
     const raw = JSON.parse(await fs.promises.readFile(file,'utf8'));
     if (raw?.scope !== scope || raw?.sessionId !== sessionId || !Array.isArray(raw.messages)) {
-      throw Error('会话文件与作品不匹配');
+      throw Error(tr('会话文件与作品不匹配'));
     }
     const messages = transcript(raw.messages);
-    if (messages.length !== raw.messages.length) throw Error('本地会话含有无法读取的消息');
+    if (messages.length !== raw.messages.length) throw Error(tr('本地会话含有无法读取的消息'));
     return messages;
   } catch (e) {
     if (e.code === 'ENOENT') return [];
-    if (e instanceof SyntaxError || e instanceof TypeError) throw Error('本地会话文件格式异常');
+    if (e instanceof SyntaxError || e instanceof TypeError) throw Error(tr('本地会话文件格式异常'));
     throw e;
   }
 }
@@ -128,7 +129,7 @@ function fromAgentClient(raw) {
     const blocks = Array.isArray(m.content) ? m.content : [{ type:'text', text:m.content }];
     for (const b of blocks) {
       if (b?.type === 'tool_call') {
-        out.push({ role:'tool', title:b.title || b.kind || '工具调用', status:b.status || '', detail:detailOf(b) });
+        out.push({ role:'tool', title:b.title || b.kind || tr('工具调用'), status:b.status || '', detail:detailOf(b) });
       } else if (['text','text_with_context'].includes(b?.type) && typeof b.text === 'string' && b.text.trim()) {
         out.push({ role:m.role === 'user' ? 'user' : 'assistant', text:b.text });
       }
@@ -161,7 +162,7 @@ function replayEvent(rows, u) {
   } else if (type === 'tool_call' || type === 'tool_call_update') {
     const previous = u.toolCallId && rows.findLast?.(m => m.role === 'tool' && m.id === u.toolCallId);
     const m = previous || {role:'tool',id:u.toolCallId};
-    m.title = u.title || m.title || u.kind || '工具调用';
+    m.title = u.title || m.title || u.kind || tr('工具调用');
     m.status = u.status || m.status; m.detail = detailOf(u) || m.detail;
     if (!previous) rows.push(m);
   }
@@ -176,13 +177,13 @@ function cleanReplay(rows) {
 }
 function carryText(messages) {
   return messages.filter(m => (m.role === 'user' || m.role === 'assistant') && m.text?.trim() && !m.interrupted)
-    .slice(-16).map(m => (m.role === 'user' ? '作者：' : '助手：') + m.text.slice(0,1600)).join('\n\n').slice(-12000);
+    .slice(-16).map(m => (m.role === 'user' ? tr('作者：') : tr('助手：')) + m.text.slice(0,1600)).join('\n\n').slice(-12000);
 }
 function optionItems(info) {
   const items = [];
   const modes = info?.modes;
   if (modes?.availableModes?.length) {
-    items.push({id:'mode', nativeMode:true, label:'模式', value:modes.currentModeId,
+    items.push({id:'mode', nativeMode:true, label:tr('模式'), value:modes.currentModeId,
       options:modes.availableModes.map(m => ({value:m.id,label:m.name || m.id,description:m.description}))});
   }
   for (const o of info?.configOptions || []) {
@@ -199,7 +200,7 @@ function optionItems(info) {
       else append(x);
     }
     if (!options.length) continue;
-    const label = model ? '模型' : mode ? '模式' : /effort|reasoning/i.test(o.id) ? '推理强度' : o.name || o.id;
+    const label = model ? tr('模型') : mode ? tr('模式') : /effort|reasoning/i.test(o.id) ? tr('推理强度') : o.name || o.id;
     items.push({id:o.id,model,mode,label,value:o.currentValue,options});
   }
   return items;

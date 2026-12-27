@@ -1,4 +1,5 @@
 'use strict';
+const { tr } = require('./i18n');
 const { Modal, Notice, setIcon } = require('obsidian');
 
 function notify(error) {
@@ -109,7 +110,7 @@ function dialog(app, title, build, cls = '') {
   });
 }
 
-function actions(body, close, label, handler, cancel = '取消') {
+function actions(body, close, label, handler, cancel = tr('取消')) {
   const row = div(body, 'ns-actions');
   button(row, cancel, '', () => close(null));
   const ok = button(row, label, '', async () => {

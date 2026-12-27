@@ -1,10 +1,11 @@
 'use strict';
+const { tr } = require('./i18n');
 const crypto = require('crypto');
 const path = require('path');
 const store = require('./sessions');
 
-function message(e) { return String(e?.message || e || '未知原因').slice(0,240); }
-const changed = () => Error('会话已切换，操作取消');
+function message(e) { return String(e?.message || e || tr('未知原因')).slice(0,240); }
+const changed = () => Error(tr('会话已切换，操作取消'));
 
 class Channel {
   constructor(owner) {
@@ -30,7 +31,7 @@ class Channel {
   record(id = this.pick()) {
     return id && [...this.history(), ...this.external()].find(s => s.sessionId === id);
   }
-  get title() { return this.alias || this.record()?.title || (this.pick() ? '历史会话' : '新对话'); }
+  get title() { return this.alias || this.record()?.title || (this.pick() ? tr('历史会话') : tr('新对话')); }
   loadMessages(sid) { return store.loadMessages(this.v, this.key, sid); }
   cachedInfo() { return this.v.settings.sessionInfoCache[this.key] || null; }
   get items() { return store.optionItems(this.sessionInfo || this.cachedInfo()); }
@@ -42,7 +43,7 @@ class Channel {
 
   async select(agent, sid) {
     const { settings:s, activeProjectId:project } = this.v;
-    if (!this.options().some(o => o[0] === agent)) throw Error('该助手尚未启用');
+    if (!this.options().some(o => o[0] === agent)) throw Error(tr('该助手尚未启用'));
     const imported = agent===this.agentId && sid && this.external().find(r=>r.sessionId===sid);
     this.disconnect();
     if (!s.legacyAgentId) s.legacyAgentId = this.agentId;
@@ -58,7 +59,7 @@ class Channel {
     const previous = this.record(sid);
     const now = new Date().toISOString();
     const entry = { ...previous, scope:key, sessionId:sid, migrated:false,
-      title:String(previous?.title || this.alias || title || '新对话').replace(/\s+/g,' ').trim().slice(0,88),
+      title:String(previous?.title || this.alias || title || tr('新对话')).replace(/\s+/g,' ').trim().slice(0,88),
       createdAt:previous?.createdAt || now, updatedAt:now, cwd:this.sessionCwd };
     if (this.prefs) entry.preferences={...this.prefs};
     s.sessions[key] = [entry,...store.scopedRows(this).filter(row => row.sessionId !== sid)];
@@ -69,14 +70,14 @@ class Channel {
       const match = saved.find(r => r.agentId === agent && r.sessionId === sid);
       if (!match) saved.unshift({agentId:agent,sessionId:sid,title:entry.title,cwd:entry.cwd,createdAt:entry.createdAt,updatedAt:now});
       else match.updatedAt = now;
-      if (host.saveSettings) Promise.resolve().then(()=>host.saveSettings()).catch(()=>this.owner.warn?.('Agent Client 会话列表同步失败'));
+      if (host.saveSettings) Promise.resolve().then(()=>host.saveSettings()).catch(()=>this.owner.warn?.(tr('Agent Client 会话列表同步失败')));
     }
     await this.save();
   }
   async rename(title) {
     const id = this.pick(), s = this.v.settings;
     const entry = this.history().find(row=>row.sessionId === id);
-    if (!entry || !title.trim()) throw Error('请先选择本书会话并输入标题');
+    if (!entry || !title.trim()) throw Error(tr('请先选择本书会话并输入标题'));
     const updated = {...entry, renamed:true, title:title.trim().slice(0,88)};
     s.sessions[this.key] = store.scopedRows(this).map(row=>row.sessionId === id ? updated : row);
     this.alias = null;
@@ -84,7 +85,7 @@ class Channel {
   }
   async listRemote(next = false) {
     const client = await this.connect(), id = this.id;
-    if (!client.listSessions || !this.caps?.sessionCapabilities?.list) throw Error('此助手未提供会话列表');
+    if (!client.listSessions || !this.caps?.sessionCapabilities?.list) throw Error(tr('此助手未提供会话列表'));
     const res = await client.listSessions(this.cwd, next ? this.nextCursor : undefined);
     this.check(id);
     this.nextCursor = res.nextCursor;
@@ -93,13 +94,13 @@ class Channel {
   }
   async fork() {
     const client = await this.connect(), id = this.id;
-    if (!client.forkSession || !this.caps?.sessionCapabilities?.fork) throw Error('此助手不支持原生分支');
+    if (!client.forkSession || !this.caps?.sessionCapabilities?.fork) throw Error(tr('此助手不支持原生分支'));
     const title = this.title;
     const result = await client.forkSession(this.session, this.sessionCwd);
     this.check(id);
-    if (!result?.sessionId || result.sessionId === this.session) throw Error('助手没有返回独立分支');
+    if (!result?.sessionId || result.sessionId === this.session) throw Error(tr('助手没有返回独立分支'));
     this.session = result.sessionId; this.usage = null; this.alias = null;
-    this.applySessionInfo(result); await this.remember('分支 · ' + title);
+    this.applySessionInfo(result); await this.remember(tr('分支 · ') + title);
     return this.session;
   }
 
@@ -115,14 +116,14 @@ class Channel {
   async setMode(value) { return this.setOption('mode',value); }
   async acceptCurrentModel() {
     const model=this.items.find(o=>o.model);
-    if (!model || !this.session) throw Error('助手没有提供当前模型，请重新连接或切换助手');
+    if (!model || !this.session) throw Error(tr('助手没有提供当前模型，请重新连接或切换助手'));
     await this.setOption(model.id,model.value);
   }
   async setOption(name, value, restore = false) {
     const client = this.client, sid = this.session, id = this.id;
-    if (!client || !sid) throw Error('尚未连接会话');
+    if (!client || !sid) throw Error(tr('尚未连接会话'));
     const item = this.items.find(o => o.id === name);
-    if (!item?.options.some(o=>o.value === value)) throw Error('助手返回的选项已变化，所选项不可用');
+    if (!item?.options.some(o=>o.value === value)) throw Error(tr('助手返回的选项已变化，所选项不可用'));
     if (item.nativeMode) {
       await client.setSessionMode(sid, value); this.check(id);
       this.applySessionInfo({ modes:{...this.sessionInfo.modes, currentModeId:value} });
@@ -131,7 +132,7 @@ class Channel {
       const options = Array.isArray(res) ? res : res?.configOptions;
       this.applySessionInfo({ configOptions: options?.length ? options :
         this.sessionInfo.configOptions.map(o => o.id === name ? {...o,currentValue:value} : o) });
-      if (this.items.find(o=>o.id === name)?.value !== value) throw Error('助手未采用该选项，请核对当前设置');
+      if (this.items.find(o=>o.id === name)?.value !== value) throw Error(tr('助手未采用该选项，请核对当前设置'));
     }
     // Never silently reapply a permission mode to a different chat.
     if (!restore && (item.model || /effort|reasoning/i.test(item.id))) {
@@ -155,15 +156,15 @@ class Channel {
       const value = prefs[item.id] ?? (resumed ? undefined : hostValue);
       if (value == null || current?.value === value) continue;
       if (!current?.options.some(o=>o.value === value)) {
-        if (item.model && prefs[item.id]!=null) this.missingModel='上次选择的模型已不可用。请选一个模型，或确认使用当前模型。';
-        else if (prefs[item.id] != null) this.owner.warn?.('上次选择的' + item.label + '已不可用，请检查当前设置。');
+        if (item.model && prefs[item.id]!=null) this.missingModel=tr('上次选择的模型已不可用。请选一个模型，或确认使用当前模型。');
+        else if (prefs[item.id] != null) this.owner.warn?.(tr('上次选择的') + item.label + tr('已不可用，请检查当前设置。'));
         continue;
       }
       try { await this.setOption(item.id,value,true); }
       catch (e) {
         this.check(id);
-        if (item.model && prefs[item.id]!=null) this.missingModel='未能恢复已选模型，请重新选择。';
-        else this.owner.warn?.('未能恢复' + item.label + ' · ' + message(e));
+        if (item.model && prefs[item.id]!=null) this.missingModel=tr('未能恢复已选模型，请重新选择。');
+        else this.owner.warn?.(tr('未能恢复') + item.label + ' · ' + message(e));
       }
     }
   }
@@ -174,7 +175,7 @@ class Channel {
     const sid = event.sessionId || u.sessionId;
     if (sid && (this.session || this.restoring) && sid !== (this.session || this.restoring)) return;
     if (type==='process_error' && this.session) {
-      const reason=message(u.error?.message || u.error?.title || u.error?.originalError || '助手进程已断开');
+      const reason=message(u.error?.message || u.error?.title || u.error?.originalError || tr('助手进程已断开'));
       if (this.owner.busy) this.owner.stop?.(true);
       else this.disconnect();
       this.error=reason;this.changed();return;
@@ -219,9 +220,9 @@ class Channel {
   async start(id,key) {
     const host = this.host, agent = this.agentId;
     const cfg = host?.settings?.presetAgents?.[agent] || host?.settings?.customAgents?.find(a => a.id === agent);
-    if (!host?.getOrCreateAcpClient || !cfg || !this.options().some(a=>a[0]===agent)) throw Error('请在 Agent Client 中启用并配置此助手');
+    if (!host?.getOrCreateAcpClient || !cfg || !this.options().some(a=>a[0]===agent)) throw Error(tr('请在 Agent Client 中启用并配置此助手'));
     const cwd = this.cwd, sid = this.pick(), rec = this.record(sid);
-    if (sid && !rec) throw Error('该会话已不在当前助手的记录中，请在会话列表重新选择');
+    if (sid && !rec) throw Error(tr('该会话已不在当前助手的记录中，请在会话列表重新选择'));
     const viewId = this.viewId = 'novel-studio-' + crypto.randomUUID();
     const client = this.client = host.getOrCreateAcpClient(viewId);
     this.unlisten = client.onSessionUpdate(event => this.receive(client,key,event));
@@ -235,7 +236,7 @@ class Channel {
       actual = rec?.cwd || cwd;
       this.restoring = sid;
       try {
-        if (!resume) throw Error('此助手未提供协议恢复');
+        if (!resume) throw Error(tr('此助手未提供协议恢复'));
         try { result = await client[resume](sid,actual); }
         catch (e) {
           this.check(id,key);
@@ -245,19 +246,19 @@ class Channel {
           result = await client[resume](sid,alt);
         }
         this.check(id,key);
-        if (result?.sessionId && result.sessionId !== sid) throw Error('助手返回了另一条会话');
+        if (result?.sessionId && result.sessionId !== sid) throw Error(tr('助手返回了另一条会话'));
         store.cleanReplay(this.replayed);
       } catch (e) {
         this.check(id,key); this.replayed = [];
         this.fallback = {sessionId:sid,reason:message(e)};
-        throw Error('未能恢复原会话 · ' + message(e));
+        throw Error(tr('未能恢复原会话 · ') + message(e));
       } finally { if (this.id === id) this.restoring = null; }
     } else {
       result = await client.newSession(cwd);
       this.check(id,key);
     }
     this.session = sid || result?.sessionId;
-    if (!this.session) throw Error('未获得 ACP 会话');
+    if (!this.session) throw Error(tr('未获得 ACP 会话'));
     this.sessionCwd = actual;
     if (rec && !rec.migrated && rec.cwd!==actual) rec.cwd=actual;
     this.prefs={...(sid?rec?.preferences:this.v.settings.agentPreferences[key])};

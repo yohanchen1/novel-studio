@@ -26,8 +26,11 @@ cargo test --manifest-path engine/Cargo.toml --locked
 
 ```sh
 npm --prefix plugin run test:ui
+node bench/agent/workspace.cjs --english
 node bench/agent/workspace.cjs --demo
 ffmpeg -f concat -safe 0 -i temp/demo/frames.txt -vf "fps=24,format=yuv420p" -c:v libx264 -crf 18 -movflags +faststart -an media/demo.mp4
 ```
+
+简体中文和 English 共用组件标识。翻译表位于 `plugin/src/en.json`。新增界面标签时调用 `tr()`，保持自定义名称、原文、文件路径和存储键原样。测试会核对两种语言下的布局和笔记。
 
 模拟测试覆盖主要交互。真实桌面兼容性需要在测试库里单独验证。

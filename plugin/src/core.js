@@ -1,4 +1,5 @@
 'use strict';
+const { tr } = require('./i18n');
 const path = require('path');
 const crypto = require('crypto');
 const digest = value => crypto.createHash('sha256').update(value).digest('hex');
@@ -11,6 +12,7 @@ const palettes = {
 };
 const WRITING = { width: 768, size: 19, leading: 1.95, font: 'serif', focus: false, fade: false, typewriter: false, toolbar: false, fullscreen: true };
 const defaults = {
+  language: 'zh',
   enginePath: '', dbPath: '', bridgeFile: '', bridgeEnabled: false,
   defaultProject: '', scanRoots: [],
   localBooks: [],
@@ -31,8 +33,8 @@ const count = n => Number(n || 0).toLocaleString('zh-CN');
 const clamp = (n, min, max) => Math.max(min, Math.min(Number.isFinite(n) ? n : min, max));
 const plain = s => String(s || '').replace(/<[^>]*>/g, '').replace(/^#+\s*/, '').trim();
 const romanTitle = d => plain(d.title || d.rel_path.split('/').at(-1).replace(/\.md$/i, ''));
-const nameOf = d => romanTitle(d).replace(/^第\s*[零〇一二两三四五六七八九十百千\d]+\s*[章节回]\s*[:：—·_-]?\s*/, '') || '未命名';
-const chapterName = d => d.chapter_no == null ? nameOf(d) : '第 ' + d.chapter_no + ' 章' + (nameOf(d) === '未命名' ? '' : ' · ' + nameOf(d));
+const nameOf = d => romanTitle(d).replace(/^Chapter\s+\d+\s*[:—·_-]?\s*/i, '').replace(/^第\s*[零〇一二两三四五六七八九十百千\d]+\s*[章节回]\s*[:：—·_-]?\s*/, '') || tr('未命名');
+const chapterName = d => d.chapter_no == null ? nameOf(d) : tr('第 ') + d.chapter_no + tr(' 章') + (nameOf(d) === tr('未命名') ? '' : ' · ' + nameOf(d));
 const isChapter = d => d.doc_type === 'chapter' && /\.md$/i.test(d.rel_path);
 function chapters(docs) {
   return docs.filter(isChapter).sort((a, b) =>
@@ -48,6 +50,7 @@ function sortedProjects(projects, order) {
 function loadSettings(data = {}) {
   const saved = data || {};
   const settings = { ...JSON.parse(JSON.stringify(defaults)), ...saved };
+  settings.language = settings.language === 'en' ? 'en' : 'zh';
   for (const k of ['scanRoots', 'bookOrder', 'localBooks']) if (!Array.isArray(settings[k])) settings[k] = [...defaults[k]];
   for (const k of ['layouts', 'covers', 'sessions', 'recent', 'writing', 'immersivePanels', 'immersiveWidths', 'sessionInfoCache',
     'writingSpaces', 'writingDrafts', 'agentByProject', 'selectedSessions', 'agentPreferences', 'assistantPanel']) {
@@ -72,10 +75,11 @@ function vaultPath(base, project, rel) {
 function bodyText(markdown) {
   return markdown.replace(/^\uFEFF?---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/, '').replace(/\r\n/g, '\n');
 }
-function chapterFileName(number, title) {
-  if (!Number.isSafeInteger(number) || number < 1 || number > 999999) throw Error('请填写 1 到 999999 之间的章号');
+function chapterFileName(number, title, englishFolder = false) {
+  if (!Number.isSafeInteger(number) || number < 1 || number > 999999) throw Error(tr('请填写 1 到 999999 之间的章号'));
   title = title.trim();
-  if (title.length > 80 || /[\\/:*?"<>|\x00-\x1f]/.test(title) || /[.]$/.test(title)) throw Error('章名过长或包含文件名不支持的字符');
+  if (title.length > 80 || /[\\/:*?"<>|\x00-\x1f]/.test(title) || /[.]$/.test(title)) throw Error(tr('章名过长或包含文件名不支持的字符'));
+  if (englishFolder) return 'Chapters/Chapter ' + String(number).padStart(4, '0') + (title ? ' - ' + title : '') + '.md';
   return '正文/第' + String(number).padStart(4, '0') + '章' + (title ? '-' + title : '') + '.md';
 }
 module.exports = { digest, VIEW, palettes, WRITING, defaults, presetFor, count, clamp, plain, nameOf,

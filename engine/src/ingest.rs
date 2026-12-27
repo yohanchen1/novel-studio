@@ -180,11 +180,12 @@ pub fn rel_path(root: &Path, path: &Path) -> String {
 }
 
 fn classify(rel: &str) -> &'static str {
-    if rel.contains("正文") {
+    let folders = || rel.split('/');
+    if rel.contains("正文") || folders().any(|part| part.eq_ignore_ascii_case("Chapters")) {
         "chapter"
-    } else if rel.contains("设定") {
+    } else if rel.contains("设定") || folders().any(|part| part.eq_ignore_ascii_case("Worldbuilding")) {
         "setting"
-    } else if rel.contains("大纲") {
+    } else if rel.contains("大纲") || folders().any(|part| part.eq_ignore_ascii_case("Outlines")) {
         "outline"
     } else if rel.contains("审查") || rel.contains("报告") {
         "review"
@@ -273,7 +274,9 @@ fn parse_chapter_no(stem: &str, fm: &[(String, String)]) -> Option<i64> {
             }
         }
     }
-    let leading: String = stem.chars().take_while(|c| c.is_ascii_digit()).collect();
+    let lower = stem.to_ascii_lowercase();
+    let prefix = lower.strip_prefix("chapter ").unwrap_or(&lower);
+    let leading: String = prefix.trim_start().chars().take_while(|c| c.is_ascii_digit()).collect();
     if !leading.is_empty() {
         return leading.parse::<i64>().ok();
     }

@@ -1,4 +1,5 @@
 'use strict';
+const { tr } = require('./i18n');
 const { reconcilePins } = require('./writing-layout');
 
 // One writer per plugin. Coalesce queued input events, but never merge across a reviewed edit.
@@ -34,7 +35,7 @@ class SettingsWriter {
       const check = () => {
         verify();
         if (JSON.stringify(this.settings.layouts[projectId] || {}) !== edit.before) {
-          throw Error('布局或笔记已变化，请重新预览');
+          throw Error(tr('布局或笔记已变化，请重新预览'));
         }
       };
       check();
@@ -56,7 +57,7 @@ class SettingsWriter {
         // The write can fail after touching disk. Keep the latest local input and put it back.
         try { await this.write(this.snapshot()); }
         catch (recovery) {
-          const failure = Error('保存失败，无法核实磁盘状态，已保留待核验快照。' + recovery.message);
+          const failure = Error(tr('保存失败，无法核实磁盘状态，已保留待核验快照。') + recovery.message);
           failure.keepPending = true;
           throw failure;
         }

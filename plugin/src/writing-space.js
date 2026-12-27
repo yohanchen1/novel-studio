@@ -1,4 +1,5 @@
 'use strict';
+const { tr, componentLabel } = require('./i18n');
 const { div, el, span, tool, select, button, drag, notify } = require('./ui');
 const { RELATED, definitions, widgetType } = require('./layout');
 const { clamp } = require('./core');
@@ -32,7 +33,7 @@ class WritingSpace {
   }
   switchLayout(layout) {
     if (!this.active) return;
-    if ([...this.cards.values()].some(rec=>rec.note?.saving)) throw Error('正在保存笔记，请稍后切换');
+    if ([...this.cards.values()].some(rec=>rec.note?.saving)) throw Error(tr('正在保存笔记，请稍后切换'));
     this.restore();
     const previous=layoutSnapshot(this.state);
     Object.assign(this.state,layoutSnapshot(layout));
@@ -54,13 +55,13 @@ class WritingSpace {
     if (!this.active || this.wide || !rec.box.isConnected) return;
     const layer=div(this.root,'ns-flow-stage'+(rec.item.kind==='widget'?' ns-flow-widget':''));
     const top=div(layer,'ns-flow-stage-top');
-    const back=button(top,'返回布局','arrow-left',()=>this.restore(),'ns-quiet');
-    back.title='返回布局 · Esc';
+    const back=button(top,tr('返回布局'),'arrow-left',()=>this.restore(),'ns-quiet');
+    back.title=tr('返回布局 · Esc');
     const title=this.describe(rec.item).title;
     span(top,'ns-flow-stage-name',title);
     span(top,'ns-detail','Esc');
     layer.setAttribute('role','region');
-    layer.setAttribute('aria-label',(rec.item.kind === 'globalMemory' ? '展开阅读' : '铺开写')+' · '+title);
+    layer.setAttribute('aria-label',(rec.item.kind === 'globalMemory' ? tr('展开阅读') : tr('铺开写'))+' · '+title);
     const {surface}=this.writer.imm;
     this.wide={rec,layer,surface,wasInert:surface.inert,scroll:rec.body.scrollTop};
     surface.inert=true;
@@ -85,16 +86,16 @@ class WritingSpace {
     const {kind,key}=item;
     if (kind==='data') {
       const [title,glyph]=widgetType(key);
-      return {...item,title,glyph,detail:'本书数据',widget:{name:title,type:key,builtin:true}};
+      return {...item,title,glyph,detail:tr('本书数据'),widget:{name:title,type:key,builtin:true}};
     }
     if (kind==='widget') {
       const w=definitions(this.v.activeProject(),this.v.layout()).find(x=>x.name===key);
       const [detail,glyph]=widgetType(w?.type);
-      return {...item,title:key,glyph,detail,widget:w};
+      return {...item,title:componentLabel(w) || key,glyph,detail,widget:w};
     }
     if (kind==='note') return {...item,title:key.split('/').pop().slice(0,-3),glyph:'file-text',detail:key};
     const [title,glyph,detail]=systemPanels[kind];
-    return {...item,title,glyph,detail};
+    return {...item,title:tr(title),glyph,detail:tr(detail)};
   }
   mount() {
     this.restore();
@@ -108,25 +109,25 @@ class WritingSpace {
     this.refresh('chapter');
   }
   rail(lane) {
-    const left=lane==='left', label=left?'左栏':'右栏';
+    const left=lane==='left', label=left?tr('左栏'):tr('右栏');
     const box=div(this.root,'ns-ni-'+lane+' ns-flow-rail');
     const head=div(box,'ns-flow-rail-head');
-    const name=span(head,'ns-flow-rail-title',left?'写作导航':'写作空间');
+    const name=span(head,'ns-flow-rail-title',left?tr('写作导航'):tr('写作空间'));
     if (!left) {
-      this.quick=select(head,'在写作页打开组件',[['','打开组件']],'',id=>{
+      this.quick=select(head,tr('在写作页打开组件'),[['',tr('打开组件')]],'',id=>{
         this.quick.value='';
         const row=this.quickRows?.find(r=>panelId(r)===id);
         if (row) this.open({kind:row.kind,key:row.key},'right');
       });
       this.quick.classList.add('ns-rail-quick');
     }
-    tool(head,'plus','在'+label+'添加组件或笔记',()=>this.picker(lane));
-    tool(head,'panel-'+lane+'-close','收起'+label,()=>this.toggle(lane));
+    tool(head,'plus',tr('在')+label+tr('添加组件或笔记'),()=>this.picker(lane));
+    tool(head,'panel-'+lane+'-close',tr('收起')+label,()=>this.toggle(lane));
     const list=div(box,'ns-flow-stack');
     const splitter=div(box,'ns-splitter');
     splitter.setAttribute('role','separator');
     splitter.setAttribute('aria-orientation','vertical');
-    splitter.setAttribute('aria-label','调整'+label+'宽度');
+    splitter.setAttribute('aria-label',tr('调整')+label+tr('宽度'));
     splitter.tabIndex=0;
     const resize=(width,dx)=>{
       this.state[lane].width=clamp(Math.round(width+(left?dx:-dx)),228,840);
@@ -143,6 +144,18 @@ class WritingSpace {
     return {box,name,list};
   }
   refresh(reason='change') {
+    if (reason === 'language') {
+      this.restore();
+      for (const side of ['left','right']) {
+        const old = this.rails[side];
+        if (!old) continue;
+        const next = this.rail(side);
+        next.list.append(...old.list.children);
+        old.box.replaceWith(next.box);
+        this.rails[side] = next;
+      }
+      this.quickSignature = null;
+    }
     if (!this.active || !this.floats) return;
     const ids=new Set(this.state.items.map(panelId));
     for (const [id,rec] of this.cards) {
@@ -160,10 +173,10 @@ class WritingSpace {
       const next=target.children[counts[item.lane]++];
       if (next!==rec.box) target.insertBefore(rec.box,next || null);
       try { renderCard(this,rec,reason); }
-      catch (e) { rec.body.textContent='无法显示面板。'+e.message; }
+      catch (e) { rec.body.textContent=tr('无法显示面板。')+e.message; }
     }
     for (const side of ['left','right']) {
-      this.rails[side].name.textContent=(side==='left'?'写作导航':'写作空间')+' · '+counts[side];
+      this.rails[side].name.textContent=(side==='left'?tr('写作导航'):tr('写作空间'))+' · '+counts[side];
     }
     this.quickRows=widgetRows(this.v).filter(r=>r.kind!=='template');
     const options=this.quickRows.map(r=>[panelId(r),(ids.has(panelId(r))?'✓ ':'')+r.title]);
@@ -171,7 +184,7 @@ class WritingSpace {
     if (this.quickSignature!==signature) {
       this.quickSignature=signature;
       this.quick.replaceChildren();
-      el(this.quick,'option','','打开组件').value='';
+      el(this.quick,'option','',tr('打开组件')).value='';
       for (const [id,title] of options) el(this.quick,'option','',title).value=id;
       this.quick.value='';
     }
@@ -253,7 +266,7 @@ class WritingSpace {
     return rec;
   }
   openFile(file,location={}) {
-    if (!this.active || !isNotePath(file?.path)) throw Error('请选择知识库里的 Markdown 文件');
+    if (!this.active || !isNotePath(file?.path)) throw Error(tr('请选择知识库里的 Markdown 文件'));
     if (file.path===this.writer.imm.file.path) {
       this.restore();
       const editor=this.writer.editor;
@@ -267,7 +280,7 @@ class WritingSpace {
     return rec;
   }
   openWidget(target) {
-    if (!this.describe({kind:'widget',key:target.name}).widget) throw Error('组件已移除');
+    if (!this.describe({kind:'widget',key:target.name}).widget) throw Error(tr('组件已移除'));
     const rec=this.open({kind:'widget',key:target.name});
     if (target.widget?.type==='library') {
       rec.body.querySelector(target.mode==='layout'?'.ns-library-tab':'.ns-library-notes')?.click();
@@ -282,7 +295,7 @@ class WritingSpace {
   }
   remove(item) {
     if (!this.active || !item) return;
-    if (this.cards.get(panelId(item))?.note?.saving) throw Error('正在保存笔记，请稍后关闭');
+    if (this.cards.get(panelId(item))?.note?.saving) throw Error(tr('正在保存笔记，请稍后关闭'));
     this.state.items=this.state.items.filter(row=>panelId(row)!==panelId(item));
     this.changed();
   }

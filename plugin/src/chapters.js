@@ -1,4 +1,5 @@
 'use strict';
+const { tr } = require('./i18n');
 const { pointDoc } = require('./assistant-context');
 const { el, div, span, button, tool, empty, dialog, field, select, searchBox, enter, actions, notify, act } = require('./ui');
 const { chapterFileName, chapterName, plain, count, nameOf, isChapter } = require('./core');
@@ -8,34 +9,39 @@ function createChapter(v) {
   const p = v.activeProject();
   const docs = v.chapters();
   const next = docs.reduce((n, d) => Math.max(n, d.chapter_no || 0), 0) + 1;
-  return dialog(v.app, '新建章节 · ' + p.name, (body, close) => {
+  return dialog(v.app, tr('新建章节 · ') + p.name, (body, close) => {
     const form = div(body, 'ns-form');
-    div(form, 'ns-line-title', '章号');
-    const n = field(form, '章号', next);
+    div(form, 'ns-line-title', tr('章号'));
+    const n = field(form, tr('章号'), next);
     n.type = 'number'; n.min = '1'; n.max = '999999';
-    div(form, 'ns-line-title', '标题');
-    const name = field(form, '可留空，稍后在正文中补充');
+    div(form, 'ns-line-title', tr('标题'));
+    const name = field(form, tr('可留空，稍后在正文中补充'));
     const preview = div(form, 'ns-detail');
     const destination = () => {
-      if (docs.some(d => d.chapter_no === Number(n.value))) throw Error('当前章号已存在，请换一个章号');
-      const rel = chapterFileName(Number(n.value), name.value);
+      if (docs.some(d => d.chapter_no === Number(n.value))) throw Error(tr('当前章号已存在，请换一个章号'));
+      const folder = v.projectDir(p);
+      const englishFolder = !!v.app.vault.getAbstractFileByPath(folder + '/Chapters') &&
+        !v.app.vault.getAbstractFileByPath(folder + '/正文');
+      const rel = chapterFileName(Number(n.value), name.value, englishFolder);
       const target = v.vaultRelOf(rel);
-      if (v.activeProjectId !== p.id || !target || v.app.vault.getAbstractFileByPath(target)) throw Error('无法创建该文件，请确认路径未被占用');
+      if (v.activeProjectId !== p.id || !target || v.app.vault.getAbstractFileByPath(target)) throw Error(tr('无法创建该文件，请确认路径未被占用'));
       return { target, rel };
     };
-    const ok = actions(body, close, '创建并写作', async () => {
+    const ok = actions(body, close, tr('创建并写作'), async () => {
       const { target, rel } = destination();
       const dir = target.substring(0, target.lastIndexOf('/'));
       if (!v.app.vault.getAbstractFileByPath(dir)) await v.app.vault.createFolder(dir);
-      await v.app.vault.create(target, '# 第' + Number(n.value) + '章' + (name.value.trim() ? '　' + name.value.trim() : '') + '\n\n');
+      const heading = rel.startsWith('Chapters/') ? 'Chapter ' + Number(n.value) : '第' + Number(n.value) + '章';
+      const separator = rel.startsWith('Chapters/') ? ' · ' : '　';
+      await v.app.vault.create(target, '# ' + heading + (name.value.trim() ? separator + name.value.trim() : '') + '\n\n');
       close(true);
       try {
         await v.plugin.index(p.id);
         if (v.activeProjectId !== p.id || v.closed) return;
         const d = v.chapters().find(d => d.rel_path === rel);
-        if (!d) throw Error('未识别新章');
+        if (!d) throw Error(tr('未识别新章'));
         await v.writer.open(d, { line: 2, ch: 0 });
-      } catch (e) { notify('章节已创建：' + target + '。打开失败：' + e.message); }
+      } catch (e) { notify(tr('章节已创建：') + target + tr('。打开失败：') + e.message); }
     });
     const update = () => {
       try { preview.textContent = destination().rel; ok.disabled = false; }
@@ -49,10 +55,10 @@ function createChapter(v) {
 
 function searchResults(v, box, hits) {
   box.replaceChildren();
-  if (!hits.length) return empty(box, 'search', '没有找到原文', '试试短一点的关键词，或更新作品索引。');
+  if (!hits.length) return empty(box, 'search', tr('没有找到原文'), tr('试试短一点的关键词，或更新作品索引。'));
   for (const hit of hits) {
     const b = button(box, '', '', () => v.openRelPath(hit.rel_path, hit.line_start), 'ns-hit');
-    div(b, 'ns-hit-name', hit.rel_path + ' · 第 ' + hit.line_start + ' 行');
+    div(b, 'ns-hit-name', hit.rel_path + tr(' · 第 ') + hit.line_start + tr(' 行'));
     div(b, 'ns-hit-excerpt', hit.text.replace(/\s+/g, ' ').slice(0, 240));
   }
 }
@@ -64,21 +70,21 @@ function renderChapters(v, page) {
   cover(head, p, v.settings, false, true);
   const names = div(head, 'ns-grow');
   el(names, 'h1', 'ns-heading', p.name);
-  div(names, 'ns-detail', v.preset().mode + '　·　' + list.length + ' 章　·　' + count(stats?.chapter_chars) + ' 字');
+  div(names, 'ns-detail', tr(v.preset().mode) + '　·　' + list.length + tr(' 章　·　') + count(stats?.chapter_chars) + tr(' 字'));
   const actions = div(head, 'ns-row');
-  button(actions, '新建章节', 'plus', () => createChapter(v));
-  if (list.length) button(actions, v.settings.recent[p.id] || v.lastDoc !== list[0] ? '继续写作' : '沉浸写作', 'pen-line', () => v.openImmersive(), 'ns-primary');
+  button(actions, tr('新建章节'), 'plus', () => createChapter(v));
+  if (list.length) button(actions, v.settings.recent[p.id] || v.lastDoc !== list[0] ? tr('继续写作') : tr('沉浸写作'), 'pen-line', () => v.openImmersive(), 'ns-primary');
   const others = v.documents.filter(d => !isChapter(d));
   const tools = div(page, 'ns-row ns-wrap ns-catalog-tools');
   const type = v.filters.kind || 'chapters';
-  const menu = select(tools, '内容范围', [['chapters', '正文 · ' + list.length], ['other', '资料 · ' + others.length],
-    ['search', '全文检索'], ['grep', '精确匹配']], type, value => {
+  const menu = select(tools, tr('内容范围'), [['chapters', tr('正文 · ') + list.length], ['other', tr('资料 · ') + others.length],
+    ['search', tr('全文检索')], ['grep', tr('精确匹配')]], type, value => {
     v.filters.kind = value;
     v.filters.q = '';
     v.render(); v.root.querySelector('.ns-search input')?.focus();
   });
   const full = ['search', 'grep'].includes(type);
-  const query = searchBox(tools, full ? '输入关键词，回车搜索' : '按标题或章号筛选', v.filters.q || '', q => {
+  const query = searchBox(tools, full ? tr('输入关键词，回车搜索') : tr('按标题或章号筛选'), v.filters.q || '', q => {
     v.filters.q = q; if (!full || !q.trim()) draw();
   });
   let generation = 0;
@@ -86,23 +92,23 @@ function renderChapters(v, page) {
     const q = query.value.trim();
     if (!q) return draw();
     const current = ++generation;
-    content.replaceChildren(); div(content, 'ns-detail', '正在查找…');
+    content.replaceChildren(); div(content, 'ns-detail', tr('正在查找…'));
     const args = { project: p.id, limit: 50, ...(type === 'grep' ? { needle: q } : { query: q }) };
     try {
       const hits = await v.plugin.callEngine(type, args);
       if (current === generation && content.isConnected && query.value.trim() === q) searchResults(v, content, hits);
-    } catch (e) { if (current === generation) empty(content, 'alert-circle', '检索失败', e.message); }
+    } catch (e) { if (current === generation) empty(content, 'alert-circle', tr('检索失败'), e.message); }
   };
   if (full) {
     enter(query, find);
-    button(tools, '检索', 'search', find);
+    button(tools, tr('检索'), 'search', find);
   } else {
-    tool(tools, v.filters.descending ? 'arrow-up-wide-narrow' : 'arrow-down-wide-narrow', '切换排序', () => {
+    tool(tools, v.filters.descending ? 'arrow-up-wide-narrow' : 'arrow-down-wide-narrow', tr('切换排序'), () => {
       v.filters.descending = !v.filters.descending; v.render();
     });
     if (type === 'chapters') {
       const grid = v.settings.chapterStyle === 'grid';
-      tool(tools, grid ? 'list' : 'layout-grid', grid ? '切换为目录' : '切换为卡片', () => {
+      tool(tools, grid ? 'list' : 'layout-grid', grid ? tr('切换为目录') : tr('切换为卡片'), () => {
         v.settings.chapterStyle = grid ? 'list' : 'grid'; v.render(); return v.plugin.saveSettings();
       });
     }
@@ -113,7 +119,7 @@ function renderChapters(v, page) {
     generation++; content.replaceChildren();
     const q = query.value.trim().toLowerCase();
     if (full) {
-      empty(content, 'text-search', type === 'grep' ? '逐字查找本书原文' : '检索本书正文与资料', '点击结果可在写作页定位到原文。');
+      empty(content, 'text-search', type === 'grep' ? tr('逐字查找本书原文') : tr('检索本书正文与资料'), tr('点击结果可在写作页定位到原文。'));
       return;
     }
     const chapters = menu.value === 'chapters';
@@ -121,11 +127,11 @@ function renderChapters(v, page) {
       [d.title, d.rel_path, d.chapter_no, docNames[d.doc_type]].join(' ').toLowerCase().includes(q));
     if (v.filters.descending) docs.reverse();
     if (!docs.length) {
-      const box = empty(content, q ? 'search' : 'book-open', q ? '没有匹配的内容' : chapters ? '从第一句话开始' : '还没有参考资料',
-        q ? '换一个关键词试试。' : chapters ? '创建第一章，或先浏览设定与大纲。' : '');
+      const box = empty(content, q ? 'search' : 'book-open', q ? tr('没有匹配的内容') : chapters ? tr('从第一句话开始') : tr('还没有参考资料'),
+        q ? tr('换一个关键词试试。') : chapters ? tr('创建第一章，或先浏览设定与大纲。') : '');
       if (!q && chapters) {
-        button(box, '写第一章', 'pen-line', () => createChapter(v), 'ns-primary');
-        if (others.length) button(box, '浏览资料', 'folder-open', () => { v.filters.kind = 'other'; v.render(); }, 'ns-quiet');
+        button(box, tr('写第一章'), 'pen-line', () => createChapter(v), 'ns-primary');
+        if (others.length) button(box, tr('浏览资料'), 'folder-open', () => { v.filters.kind = 'other'; v.render(); }, 'ns-quiet');
       }
       return;
     }
@@ -133,9 +139,9 @@ function renderChapters(v, page) {
     const wrap = div(content, 'ns-catalog' + (grid ? ' is-grid' : ''));
     if (!grid) {
       const top = div(wrap, 'ns-catalog-labels');
-      span(top, 'ns-index', chapters ? '章号' : '类型');
-      span(top, 'ns-grow', chapters ? '章节标题' : '资料');
-      span(top, 'ns-word-count', '字数');
+      span(top, 'ns-index', chapters ? tr('章号') : tr('类型'));
+      span(top, 'ns-grow', chapters ? tr('章节标题') : tr('资料'));
+      span(top, 'ns-word-count', tr('字数'));
       span(top, 'ns-point-button');
       span(top, 'ns-list-end');
     }
@@ -144,14 +150,14 @@ function renderChapters(v, page) {
       const row = div(wrap, 'ns-doc' + (selected ? ' is-current' : ''));
       const b = button(row, '', '', () => chapters ? v.openImmersive(d) : v.openRelPath(d.rel_path), 'ns-doc-link');
       b.title = d.rel_path;
-      span(b, 'ns-index', chapters ? (d.chapter_no == null ? '—' : String(d.chapter_no).padStart(2, '0')) : docNames[d.doc_type] || '资料');
+      span(b, 'ns-index', chapters ? (d.chapter_no == null ? '—' : String(d.chapter_no).padStart(2, '0')) : tr(docNames[d.doc_type]) || tr('资料'));
       const title = div(b, 'ns-grow');
-      div(title, 'ns-doc-name', chapters ? (nameOf(d) === '未命名' ? chapterName(d) : nameOf(d)) : plain(d.title) || d.rel_path.split('/').at(-1));
+      div(title, 'ns-doc-name', chapters ? (nameOf(d) === tr('未命名') ? chapterName(d) : nameOf(d)) : plain(d.title) || d.rel_path.split('/').at(-1));
       if (!chapters) div(title, 'ns-detail', d.rel_path);
-      if (selected && v.settings.recent[p.id]?.path === d.rel_path) span(b, 'ns-last', '上次写到');
+      if (selected && v.settings.recent[p.id]?.path === d.rel_path) span(b, 'ns-last', tr('上次写到'));
       span(b, 'ns-word-count', count(d.char_len));
-      tool(row,'sparkles',chapters?'附上本章正文并指定给助手':'引用资料到助手',pointDoc(v.assistant,row,d),'ns-point-button');
-      tool(row, 'arrow-up-right', '在 Obsidian 中打开', () => v.openInObsidian(d.rel_path), 'ns-list-end');
+      tool(row,'sparkles',chapters?tr('附上本章正文并指定给助手'):tr('引用资料到助手'),pointDoc(v.assistant,row,d),'ns-point-button');
+      tool(row, 'arrow-up-right', tr('在 Obsidian 中打开'), () => v.openInObsidian(d.rel_path), 'ns-list-end');
     }
   }
   draw();

@@ -1,4 +1,5 @@
 'use strict';
+const { tr } = require('./i18n');
 const path = require('node:path');
 const { bodyText, digest, within } = require('./core');
 const { isNotePath } = require('./writing-layout');
@@ -6,10 +7,11 @@ const { readFacts, snapshot } = require('./local-memory');
 
 function documentInfo(file, rel, raw, frontmatter = {}) {
   const stem = rel.split('/').pop().slice(0,-3);
-  const chapter = rel.split('/').includes('正文') || /^(?:第\s*\d+\s*章|\d+[-_ ])/.test(stem);
-  const doc_type = chapter ? 'chapter' : /设定/.test(rel) ? 'setting' : /大纲/.test(rel) ? 'outline'
-    : /审查|报告/.test(rel) ? 'review' : 'note';
-  const number = Number(frontmatter.chapter ?? stem.match(/(?:^第\s*|^)(\d+)/)?.[1]);
+  const parts = rel.toLowerCase().split('/');
+  const chapter = parts.includes('正文') || parts.includes('chapters') || /^(?:第\s*\d+\s*章|\d+[-_ ]|chapter\s+\d+)/i.test(stem);
+  const doc_type = chapter ? 'chapter' : /设定/.test(rel) || parts.includes('worldbuilding') ? 'setting'
+    : /大纲/.test(rel) || parts.includes('outlines') ? 'outline' : /审查|报告/.test(rel) ? 'review' : 'note';
+  const number = Number(frontmatter.chapter ?? stem.match(/^(?:第\s*|chapter\s+)?(\d+)/i)?.[1]);
   const chapter_no = chapter && Number.isSafeInteger(number) && number >= 0 ? number : null;
   const title = String(frontmatter.title || bodyText(raw).match(/^#\s+(.+)$/m)?.[1] || stem);
   return {rel_path:rel, doc_type, chapter_no, title, char_len:Array.from(bodyText(raw)).length,
@@ -38,7 +40,7 @@ class LocalIndex {
     if (op === 'project_list') return this.books();
     if (op === 'project_add') {
       const folder = path.relative(this.base, args.root).split(path.sep).join('/');
-      if (!within(this.base, args.root) || !this.vault.getAbstractFileByPath(folder)?.children) throw Error('请先选择库内的作品目录');
+      if (!within(this.base, args.root) || !this.vault.getAbstractFileByPath(folder)?.children) throw Error(tr('请先选择库内的作品目录'));
       const list = this.plugin.settings.localBooks;
       if (!list.includes(folder)) {
         list.push(folder);
@@ -47,7 +49,7 @@ class LocalIndex {
       return this.books().find(book=>book.folder===folder);
     }
     const book = this.books().find(item=>item.id===args.project);
-    if (!book) throw Error('找不到作品目录');
+    if (!book) throw Error(tr('找不到作品目录'));
     if (op === 'project_show' || op === 'index_project') {
       const previous = this.catalogs.get(book.id) || new Map();
       const current = new Map();
@@ -96,7 +98,7 @@ class LocalIndex {
       }
       return hits;
     }
-    throw Error('此操作需要配置记忆引擎');
+    throw Error(tr('此操作需要配置记忆引擎'));
   }
 }
 module.exports = { LocalIndex, documentInfo };

@@ -1,4 +1,5 @@
 'use strict';
+const { tr } = require('./i18n');
 const { clamp } = require('./core');
 const { RELATED } = require('../../bridge/catalog');
 
@@ -80,16 +81,16 @@ function loadSpace(saved, panels, widths) {
 }
 function saveGroup(state, name, replace = false) {
   name = name?.trim();
-  if (!name || name.length>32 || /[\x00-\x1f]/.test(name)) throw Error('请输入 1 至 32 字的组合名');
+  if (!name || name.length>32 || /[\x00-\x1f]/.test(name)) throw Error(tr('请输入 1 至 32 字的组合名'));
   const index=state.groups.findIndex(group=>group.name===name);
-  if (!replace && index>=0) throw Error('已有同名组合，请换一个名称');
+  if (!replace && index>=0) throw Error(tr('已有同名组合，请换一个名称'));
   const entry={name,layout:layoutSnapshot(state)};
   if (index<0) state.groups.push(entry);
   else state.groups[index]=entry;
 }
 function placePanel(state, value, lane, before = null) {
   const panel = panelConfig({...value,lane});
-  if (!panel || !Object.hasOwn(lanes,lane)) throw Error('无法加载这个面板');
+  if (!panel || !Object.hasOwn(lanes,lane)) throw Error(tr('无法加载这个面板'));
   const id = panelId(panel);
   const items = state.items.filter(row=>panelId(row)!==id);
   const index = items.findIndex(row=>row.lane===lane && panelId(row)===before);

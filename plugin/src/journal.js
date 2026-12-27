@@ -1,4 +1,5 @@
 'use strict';
+const { tr } = require('./i18n');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
@@ -10,14 +11,14 @@ const checksumPattern = /^[a-f0-9]{64}$/;
 function decode(raw, id, projectId) {
   let row;
   try { row = JSON.parse(raw); }
-  catch { throw Error('历史快照校验失败'); }
+  catch { throw Error(tr('历史快照校验失败')); }
   const {checksum, ...body} = row || {};
   const legacy = body.format === undefined && checksum === undefined && body.layoutChanges === undefined;
   if ((!legacy && (body.format !== 2 || checksum !== digest(JSON.stringify(body)))) ||
       (legacy && body.kind === 'note') || body.id !== id || body.projectId !== projectId || !Number.isFinite(body.time) ||
       !['text','material','layout','note'].includes(body.kind) || typeof body.target !== 'string' ||
       typeof body.before !== 'string' || body.beforeHash !== digest(body.before) ||
-      !checksumPattern.test(body.afterHash)) throw Error('历史快照校验失败');
+      !checksumPattern.test(body.afterHash)) throw Error(tr('历史快照校验失败'));
   return body;
 }
 class Journal {
@@ -56,7 +57,7 @@ class Journal {
   }
 
   async read(id) {
-    if (!validId(id)) throw Error('快照编号无效');
+    if (!validId(id)) throw Error(tr('快照编号无效'));
     // A pending record may be committed between the directory listing and the read.
     for (const suffix of ['.json','.pending','.json']) {
       try {
@@ -64,10 +65,10 @@ class Journal {
         return { ...decode(raw,id,this.projectId), pending:suffix === '.pending' };
       } catch (e) { if (e.code !== 'ENOENT') throw e; }
     }
-    throw Error('未找到此版本的快照');
+    throw Error(tr('未找到此版本的快照'));
   }
   async page({ before, limit = 20 } = {}) {
-    if (!Number.isInteger(limit) || limit < 1 || limit > 60 || (before && !validId(before))) throw Error('快照分页参数无效');
+    if (!Number.isInteger(limit) || limit < 1 || limit > 60 || (before && !validId(before))) throw Error(tr('快照分页参数无效'));
     const ids = (await this.ids()).filter(id => !before || id < before);
     const entries = [], skipped = [];
     for (const id of ids.slice(0,limit)) {

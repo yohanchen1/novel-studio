@@ -2,13 +2,22 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const { LocalIndex } = require('../src/local-index');
+const { LocalIndex, documentInfo } = require('../src/local-index');
 const { loadSettings } = require('../src/core');
 const Module = require('node:module');
 const load = Module._load;
 Module._load = function(name) { return name === 'obsidian' ? {} : load.apply(this,arguments); };
 const { entriesOf } = require('../src/global-memory');
 Module._load = load;
+
+test('English chapter folders and headings use the same local index', () => {
+  const file={stat:{mtime:1,size:10}};
+  const chapter=documentInfo(file,'Chapters/Chapter 0012 - Harbor.md','# Chapter 12 · Harbor');
+  assert.equal(chapter.chapter_no,12);
+  assert.equal(chapter.doc_type,'chapter');
+  assert.equal(documentInfo(file,'Outlines/Part one.md','# Outline').doc_type,'outline');
+  assert.equal(documentInfo(file,'Worldbuilding/Maps.md','# Maps').doc_type,'setting');
+});
 
 test('a fresh installation indexes only the selected book and filters memory independently of the chapter', async () => {
   const files = new Map();

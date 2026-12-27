@@ -1,4 +1,5 @@
 'use strict';
+const { tr } = require('./i18n');
 const crypto = require('crypto');
 const { div, act, notify } = require('./ui');
 const { widgetReply } = require('./layout');
@@ -23,7 +24,7 @@ class Assistant {
   }
   get agentName() {
     const c=this.channel;
-    return c.options().find(([id])=>id===c.agentId)?.[1] || (c.agentId?'助手未启用':'选择助手');
+    return c.options().find(([id])=>id===c.agentId)?.[1] || (c.agentId?tr('助手未启用'):tr('选择助手'));
   }
   get draftKey() { return JSON.stringify([this.channel.key,this.channel.pick()]); }
   get tools() { return this.chat.tools; }
@@ -114,7 +115,7 @@ class Assistant {
       this.loaded=this.channel.session;
       this.clearInput(); this.setDraft('');this.refreshContext();
       await this.persist();
-      this.chat.add('system','已从原会话创建独立分支。');
+      this.chat.add('system',tr('已从原会话创建独立分支。'));
     } catch(e) { this.drafts.delete(old);throw e; }
     finally {this.changing=false;this.renderOptions();}
   }
@@ -137,7 +138,7 @@ class Assistant {
       if (this.panel) this.chat.start();
     }).catch(e=>{
       if (gen!==this.generation || c.pick()!==sid) return;
-      this.historyError='无法读取本地对话，原记录已保留。'+e.message;
+      this.historyError=tr('无法读取本地对话，原记录已保留。')+e.message;
       this.update();
     }).finally(()=>{ if (this.loading===work) this.loading=null; });
     this.loading=work;return work;
@@ -160,7 +161,7 @@ class Assistant {
           this.messages=c.replayed; c.replayed=[];
           if (this.panel) this.chat.start();
         } else if (!this.messages.length && c.pick() && !c.replayed.length) {
-          this.chat.add('system','已恢复原会话。助手未返回可显示的旧消息。');
+          this.chat.add('system',tr('已恢复原会话。助手未返回可显示的旧消息。'));
         }
       } catch(e) {
         if (seq===this.generation && !c.error) this.warn(e.message);
@@ -190,14 +191,14 @@ class Assistant {
   attach(list) {
     for (const file of list) {
       if (this.files.length>=6 || file.size>10*1024*1024 || !/\.(jpg|jpeg|png|webp|pdf|txt|md|doc|docx)$/i.test(file.name)) {
-        notify('最多 6 个附件，单个不超过 10 MB。支持图片、TXT、Markdown、PDF 和 Word。');continue;
+        notify(tr('最多 6 个附件，单个不超过 10 MB。支持图片、TXT、Markdown、PDF 和 Word。'));continue;
       }
       this.files.push({file,image:/^image\/(jpeg|png|webp)$/.test(file.type)});
     }
     this.refreshContext();this.update();
   }
   quote(m) {
-    reference(this,{key:'reply:'+m.text,label:'引用回复',text:m.text});this.input?.focus();
+    reference(this,{key:'reply:'+m.text,label:tr('引用回复'),text:m.text});this.input?.focus();
   }
   selectionChanged() {
     if (!this.v.writer.active) return;
@@ -221,11 +222,11 @@ class Assistant {
     this.target=null;this.refreshContext();this.input?.focus();
   }
   pin(t) {
-    if (this.busy || this.changing) throw Error('请先停止或等待本轮结束');
-    if (t.projectId!==this.v.activeProjectId) throw Error('作品已切换');
+    if (this.busy || this.changing) throw Error(tr('请先停止或等待本轮结束'));
+    if (t.projectId!==this.v.activeProjectId) throw Error(tr('作品已切换'));
     this.recall();
     if (this.pendingReply && t.mode==='layout') {
-      this.pendingReply=null;throw Error('请指定正文、创作笔记或关键词。数据组件由记忆和章节生成。');
+      this.pendingReply=null;throw Error(tr('请指定正文、创作笔记或关键词。数据组件由记忆和章节生成。'));
     }
     this.target=t;this.ignored=null;this.hint?.remove();
     this.open();
@@ -246,13 +247,13 @@ class Assistant {
     this.point(m);
   }
   async applyComponentReply(m) {
-    if (this.busy || this.changing) throw Error('请等待回复完成');
+    if (this.busy || this.changing) throw Error(tr('请等待回复完成'));
     const proposal = widgetReply(m);
-    if (!proposal || !this.messages.includes(m) || !this.v.activeProject()) throw Error('请重新指定组件');
+    if (!proposal || !this.messages.includes(m) || !this.v.activeProject()) throw Error(tr('请重新指定组件'));
     const generation = this.generation;
     if (proposal.action !== 'add') await targetSource(this.v,m.target);
-    if (generation !== this.generation || this.busy || this.changing) throw Error('会话已切换');
-    const result = await this.v.review.layout(proposal.action,proposal.args,null,false,'助手回复');
+    if (generation !== this.generation || this.busy || this.changing) throw Error(tr('会话已切换'));
+    const result = await this.v.review.layout(proposal.action,proposal.args,null,false,tr('助手回复'));
     if (generation !== this.generation) return;
     if (result.status === 'applied') {
       m.applied=true;
@@ -263,9 +264,9 @@ class Assistant {
     await this.persist();
   }
   async applyReply(m,t) {
-    if (this.busy || this.changing || m.interrupted || m.readOnly) throw Error('请用完整的提案回复进行修改');
+    if (this.busy || this.changing || m.interrupted || m.readOnly) throw Error(tr('请用完整的提案回复进行修改'));
     const text=m.text.replace(/^\s*\x60\x60\x60[^\n]*\n([\s\S]*?)\n\x60\x60\x60\s*$/,'$1');
-    const result=await reviewTarget(this.v,t,text,{editable:true,origin:'助手回复'});
+    const result=await reviewTarget(this.v,t,text,{editable:true,origin:tr('助手回复')});
     if (result.status==='applied') {
       m.applied=true;this.chat.redraw(m);
       if (t.id===this.target?.id) this.unpin();
@@ -275,7 +276,7 @@ class Assistant {
   }
   reportReview(result) {
     if (!result) return;
-    this.chat.add('system',result.status==='applied'?'已接受 · '+result.target:'已拒绝修改',{revision:result.revision});
+    this.chat.add('system',result.status==='applied'?tr('已接受 · ')+result.target:tr('已拒绝修改'),{revision:result.revision});
   }
   handle(u) { if (this.turn?.dispatched) this.chat.handle(u); }
   persist() {
@@ -291,7 +292,7 @@ class Assistant {
     if (turn?.dispatched) this.persist().catch(notify);
     this.generation++;this.preparing=this.loading=null;this.channel.disconnect();
     this.busy=false;this.turn=null;
-    this.chat.add('system',disconnected?'连接中断，已保留收到的回复。':'已停止。再次发送时将恢复原会话。');
+    this.chat.add('system',disconnected?tr('连接中断，已保留收到的回复。'):tr('已停止。再次发送时将恢复原会话。'));
     this.renderOptions();this.refreshContext();
   }
   async send(quick) {
@@ -314,22 +315,22 @@ class Assistant {
         return;
       }
       if (ctx.target) await targetSource(this.v,ctx.target);
-      if (ctx.at!=null && ctx.refs.some(r=>r.chapter!=null && r.chapter>ctx.at)) throw Error('引用超出当前时间点，请移除后再发送');
+      if (ctx.at!=null && ctx.refs.some(r=>r.chapter!=null && r.chapter>ctx.at)) throw Error(tr('引用超出当前时间点，请移除后再发送'));
       const command=text.match(/^\/([^\s]+)/)?.[1];
       turn.command=ctx.command=!!command && c.commands.some(x=>x.name?.replace(/^\//,'')===command);
-      if (ctx.command && (files.length || ctx.refs.length || ctx.carry || ctx.target)) throw Error('原生命令请单独发送，先移除指定目标、引用与附件。');
-      if (files.some(f=>f.image) && c.caps?.promptCapabilities?.image===false) throw Error('此助手不支持图片，请移除图片或切换助手');
+      if (ctx.command && (files.length || ctx.refs.length || ctx.carry || ctx.target)) throw Error(tr('原生命令请单独发送，先移除指定目标、引用与附件。'));
+      if (files.some(f=>f.image) && c.caps?.promptCapabilities?.image===false) throw Error(tr('此助手不支持图片，请移除图片或切换助手'));
       if (!valid()) return;
       const blocks=promptBlocks(ctx,text,await prepareFiles(this.v,files));
       if (!valid()) return;
       await c.remember(text || files[0]?.file.name);
       if (!valid()) return;
       this.loaded=c.session;
-      const line=[text,...files.map(f=>'附件 · '+f.file.name)].filter(Boolean).join('\n');
+      const line=[text,...files.map(f=>tr('附件 · ')+f.file.name)].filter(Boolean).join('\n');
       this.chat.add('user',line,{request:text,target:ctx.target,source:[ctx.target?.label,...ctx.refs.map(r=>r.label)].filter(Boolean).join(' · ')});
       if (!quick && this.draft.trim()===text) this.setDraft('');
       turn.dispatched=true; this.renderOptions();
-      await this.persist().catch(e=>this.warn('本地记录保存失败 · '+e.message));
+      await this.persist().catch(e=>this.warn(tr('本地记录保存失败 · ')+e.message));
       if (!valid()) return;
       const size=this.messages.length;
       const client = c.client;
@@ -343,18 +344,18 @@ class Assistant {
       }
       if (!valid()) return;
       this.chat.finish();
-      if (this.messages.length===size) this.chat.add('system','助手已结束本轮，未返回文字。');
+      if (this.messages.length===size) this.chat.add('system',tr('助手已结束本轮，未返回文字。'));
       if (!quick) {
         this.files=[];this.refs=[];this.carry='';
         if (turn.applied && this.target===originalTarget) this.unpin();
       }
-      await this.persist().catch(e=>this.warn('本地记录保存失败 · '+e.message));
+      await this.persist().catch(e=>this.warn(tr('本地记录保存失败 · ')+e.message));
     } catch (e) {
       if (!valid()) return;
       this.chat.finish(true);
       if (!quick && !this.draft) this.setDraft(text);
       if (quick && !turn.dispatched) this.suggest(quick);
-      this.chat.add('system','未能完成请求 · '+e.message);
+      this.chat.add('system',tr('未能完成请求 · ')+e.message);
       if (turn.dispatched) { this.persist().catch(notify);c.disconnect(); }
     } finally {
       if (seq===this.generation) {

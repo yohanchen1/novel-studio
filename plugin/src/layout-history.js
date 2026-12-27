@@ -1,4 +1,5 @@
 'use strict';
+const { tr } = require('./i18n');
 const { digest } = require('./core');
 const { cardSections } = require('./layout');
 
@@ -72,14 +73,14 @@ function restoreOrder(old, current, names) {
 function restoreLayout(entry, raw) {
   if (digest(raw) === entry.afterHash) return entry.before;
   const delta = entry.layoutChanges;
-  if (delta?.version !== 1 || !Array.isArray(delta.changes) || !delta.changes.length) throw Error(changedMessage);
+  if (delta?.version !== 1 || !Array.isArray(delta.changes) || !delta.changes.length) throw Error(tr(changedMessage));
   const old = JSON.parse(entry.before), current = JSON.parse(raw);
   const before = cards(old), now = cards(current);
-  if (!before || !now) throw Error(changedMessage);
+  if (!before || !now) throw Error(tr(changedMessage));
   const redefined = new Set(), seen = new Set();
   for (const { name, keys, expected } of delta.changes) {
     if (!safeName(name) || seen.has(name) || !Array.isArray(keys) || !keys.length ||
-        keys.some(key=>!allFields.includes(key))) throw Error('快照内的组件信息无效');
+        keys.some(key=>!allFields.includes(key))) throw Error(tr('快照内的组件信息无效'));
     seen.add(name);
     const changedType = keys.includes('custom');
     const fields = changedType ? allFields : ['custom', ...keys];

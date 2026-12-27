@@ -1,4 +1,5 @@
 'use strict';
+const { tr } = require('./i18n');
 const { MarkdownRenderer, Component } = require('obsidian');
 const { el, div, span, button, tool, icon } = require('./ui');
 const { detailOf } = require('./sessions');
@@ -35,9 +36,9 @@ class ChatLog {
     if (!a.messages.length) {
       const start=div(log,'ns-chat-empty');
       icon(start,'feather');
-      div(start,'ns-chat-title',a.v.activeProject()?'从这里开始':'今天想写什么？');
-      div(start,'ns-detail',!a.channel.options().length?'请先在 Agent Client 中配置助手。':
-        a.v.activeProject()?'选中文字按 Alt + K，或点击下方指针指定段落与卡片。':'打开一部作品后，可在这里引用章节、记忆与设定。');
+      div(start,'ns-chat-title',a.v.activeProject()?tr('从这里开始'):tr('今天想写什么？'));
+      div(start,'ns-detail',!a.channel.options().length?tr('请先在 Agent Client 中配置助手。'):
+        a.v.activeProject()?tr('选中文字按 Alt + K，或点击下方指针指定段落与卡片。'):tr('打开一部作品后，可在这里引用章节、记忆与设定。'));
     }
     this.startAt=a.messages.length; this.older();
     this.bottom();
@@ -48,7 +49,7 @@ class ChatLog {
     const frag=log.ownerDocument.createDocumentFragment();
     const end=this.startAt;
     this.startAt=Math.max(0,end-pageSize);
-    if (this.startAt) button(frag,'载入更早的记录 · '+this.startAt+' 条','chevron-up',()=>this.older(),'ns-quiet ns-older');
+    if (this.startAt) button(frag,tr('载入更早的记录 · ')+this.startAt+tr(' 条'),'chevron-up',()=>this.older(),'ns-quiet ns-older');
     for (const m of this.a.messages.slice(this.startAt,end)) this.render(m,frag);
     log.prepend(frag);
     if (oldHeight) log.scrollTop=oldTop+log.scrollHeight-oldHeight;
@@ -92,7 +93,7 @@ class ChatLog {
     const a=this.a, row=m.row=div(parent,'ns-message is-'+m.role);
     if (m.role==='plan') {
       const count=m.entries.filter(e=>e.status==='completed').length;
-      div(row,'ns-plan-label','执行计划 · '+count+' / '+m.entries.length);
+      div(row,'ns-plan-label',tr('执行计划 · ')+count+' / '+m.entries.length);
       for (const e of m.entries) {
         const line=div(row,'ns-plan-entry is-'+e.status);
         icon(line,e.status==='completed'?'check-circle-2':e.status==='in_progress'?'circle-dot':'circle');
@@ -104,8 +105,8 @@ class ChatLog {
       const details=el(row,'details','ns-tool-details');
       const summary=el(details,'summary','ns-fold-head');
       icon(summary,m.status==='completed'?'check':'wrench');
-      span(summary,'ns-fold-title',m.title || '工具调用');
-      span(summary,'ns-tool-status',statusText[m.status] || m.status || '');
+      span(summary,'ns-fold-title',m.title || tr('工具调用'));
+      span(summary,'ns-tool-status',tr(statusText[m.status]) || m.status || '');
       if (m.detail) {
         icon(summary,'chevron-down'); el(details,'pre','ns-fold-detail',m.detail);
         details.open=!!m.open;details.ontoggle=()=>{m.open=details.open;};
@@ -122,11 +123,11 @@ class ChatLog {
     }
     m.node=div(row,'ns-message-text',m.text);
     if (m.role==='system' && m.revision) {
-      const undo=button(row,'审阅撤销','undo-2',async()=>{
+      const undo=button(row,tr('审阅撤销'),'undo-2',async()=>{
         const result=await a.v.review.undo(m.revision);
         if (result?.status==='applied') {
           undo.disabled=true;m.revision=null;
-          if (m.node) m.node.textContent='已撤销 · '+result.target;
+          if (m.node) m.node.textContent=tr('已撤销 · ')+result.target;
           await a.persist();
         }
       },'ns-quiet');
@@ -135,29 +136,29 @@ class ChatLog {
       const proposal = widgetReply(m.applied ? {...m,applied:false} : m);
       if (proposal) renderProposal(m.node,m,proposal,a.v.documents);
       else this.rich(m);
-      if (m.interrupted) div(row,'ns-detail','回复已中断');
+      if (m.interrupted) div(row,'ns-detail',tr('回复已中断'));
       const controls=div(row,'ns-reply-actions');
-      const copy=tool(controls,'copy','复制回复',async()=>{
+      const copy=tool(controls,'copy',tr('复制回复'),async()=>{
         await a.v.doc.defaultView.navigator.clipboard.writeText(m.text);
         copy.replaceChildren();icon(copy,'check');setTimeout(()=>{copy.replaceChildren();icon(copy,'copy');},1400);
       });
-      tool(controls,'quote','引用这条回复',()=>a.quote(m));
+      tool(controls,'quote',tr('引用这条回复'),()=>a.quote(m));
       const t=m.target;
       if (m.interrupted || m.readOnly || m.applied) return;
       if (proposal) {
-        const label='审阅' + actionLabels[proposal.action] + ' · ' + proposal.args.name;
-        button(controls,'审阅提案','blocks',()=>a.applyComponentReply(m),'ns-quiet ns-apply-reply').title=label;
+        const label=tr('审阅') + ' · ' + tr(actionLabels[proposal.action]) + ' · ' + proposal.args.name;
+        button(controls,tr('审阅提案'),'blocks',()=>a.applyComponentReply(m),'ns-quiet ns-apply-reply').title=label;
       } else if ((m.design || t?.mode==='layout') && a.v.activeProject()) {
-        button(controls,'查看组件','blocks',()=>a.v.writer.space ? a.v.writer.space.picker() : a.v.go('components'),'ns-quiet ns-apply-reply');
+        button(controls,tr('查看组件'),'blocks',()=>a.v.writer.space ? a.v.writer.space.picker() : a.v.go('components'),'ns-quiet ns-apply-reply');
       } else if (t && t.mode!=='layout' && !m.applied) {
-        button(controls,t.kind==='chapter'?'审阅章末追加':t.mode==='insert'?'审阅插入':t.kind==='widget'?'审阅卡片':'审阅替换','file-pen-line',
+        button(controls,t.kind==='chapter'?tr('审阅章末追加'):t.mode==='insert'?tr('审阅插入'):t.kind==='widget'?tr('审阅卡片'):tr('审阅替换'),'file-pen-line',
           ()=>a.applyReply(m,t),'ns-quiet ns-apply-reply');
       } else if (a.v.activeProject()) {
-        button(controls,'用在指定位置','mouse-pointer-2',()=>a.place(m),'ns-quiet ns-apply-reply');
+        button(controls,tr('用在指定位置'),'mouse-pointer-2',()=>a.place(m),'ns-quiet ns-apply-reply');
       }
     }
     if (m.role==='user' && !m.streaming && m.text) {
-      tool(row,'pencil','取回这条消息继续编辑',()=>a.suggest(m.request || m.text),'ns-edit-message');
+      tool(row,'pencil',tr('取回这条消息继续编辑'),()=>a.suggest(m.request || m.text),'ns-edit-message');
     }
   }
   permission(m,row) {
@@ -165,7 +166,7 @@ class ChatLog {
     if (!p || p.isActive===false || p.selectedOptionId!=null || p.isCancelled || m.resolved) return;
     const client=this.a.channel.client, area=div(row,'ns-permission');
     row.classList.add('has-permission');
-    div(area,'ns-pick-title','等待你确认权限');
+    div(area,'ns-pick-title',tr('等待你确认权限'));
     if (m.detail) el(area,'pre','ns-fold-detail',m.detail);
     const group=div(area,'ns-decision');
     for (const opt of p.options || []) {
@@ -200,13 +201,13 @@ class ChatLog {
   handle(u) {
     const type=u.type || u.sessionUpdate;
     if (type==='agent_thought_chunk') {
-      if (this.activity!=='思考中') { this.activity='思考中'; this.a.update(); }
+      if (this.activity!==tr('思考中')) { this.activity=tr('思考中'); this.a.update(); }
       return;
     }
     if (type==='agent_message_chunk') {
       const value=u.text ?? u.content?.text ?? u.content?.content?.text;
       if (!value) return;
-      if (this.activity!=='回复中') {this.activity='回复中';this.a.update();}
+      if (this.activity!==tr('回复中')) {this.activity=tr('回复中');this.a.update();}
       const stick=nearEnd(this.log), turn=this.a.turn;
       const m=this.stream ||= this.add('assistant','',{streaming:true,target:turn?.target,readOnly:!!turn?.readOnly,applied:!!turn?.applied,design:turn?.design && !turn?.readOnly});
       m.text+=value;
@@ -216,14 +217,14 @@ class ChatLog {
     }
     if (type==='plan') {
       this.finishStream();
-      this.activity='执行计划';
+      this.activity=tr('执行计划');
       if (!this.plan) this.plan=this.add('plan','',{entries:u.entries || []});
       else {this.plan.entries=u.entries || [];this.redraw(this.plan);}
     } else if (type==='tool_call' || type==='tool_call_update') {
       this.finishStream();
       const id=u.toolCallId || u.title || 'tool', existing=this.tools.get(id);
       const m=existing || {role:'tool'};
-      m.title=u.title || m.title || u.kind || '工具调用';
+      m.title=u.title || m.title || u.kind || tr('工具调用');
       m.detail=detailOf(u) || m.detail;
       m.status=u.status || m.status;
       if (u.permissionRequest) { if (m.permission?.requestId!==u.permissionRequest.requestId) m.resolved=false;m.permission=u.permissionRequest; }

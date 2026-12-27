@@ -1,4 +1,5 @@
 'use strict';
+const { tr } = require('./i18n');
 const { ItemView } = require('obsidian');
 const path = require('path');
 const { VIEW, sortedProjects, chapters, isChapter, presetFor, vaultPath, within, bodyText } = require('./core');
@@ -104,9 +105,9 @@ class StudioView extends ItemView {
     this.registerEvent(this.app.workspace.on('editor-menu',(menu,editor,info)=>{
       const doc=this.editorDocument(info?.file), epoch=this.epoch;
       if (!doc) return;
-      menu.addItem(item=>item.setTitle(isLibraryDoc(doc) ? '指定资料片段给 Novel Studio 助手' : '指定给 Novel Studio 助手')
+      menu.addItem(item=>item.setTitle(isLibraryDoc(doc) ? tr('指定资料片段给 Novel Studio 助手') : tr('指定给 Novel Studio 助手'))
         .setIcon('sparkles').onClick(act(()=>{
-          if (this.epoch!==epoch || this.closed || this.editorDocument(info.file)?.rel_path !== doc.rel_path) throw Error('目标文件已变化');
+          if (this.epoch!==epoch || this.closed || this.editorDocument(info.file)?.rel_path !== doc.rel_path) throw Error(tr('目标文件已变化'));
           return this.assistant.pin(editorTarget(this,'selection',editor,doc));
         })));
     }));
@@ -186,8 +187,8 @@ class StudioView extends ItemView {
   }
   switchProject(id) {
     if (this.activeProjectId === id) return;
-    if (this.writer.active || this.writer.switching || this.review.busy) throw Error('请先结束当前写作或审阅');
-    if (this.assistant.busy || this.assistant.changing) throw Error('请先停止助手或等待当前会话完成，再切换作品');
+    if (this.writer.active || this.writer.switching || this.review.busy) throw Error(tr('请先结束当前写作或审阅'));
+    if (this.assistant.busy || this.assistant.changing) throw Error(tr('请先停止助手或等待当前会话完成，再切换作品'));
     this.assistant.reset();
     this.epoch++;
     this.activeProjectId = id;
@@ -198,7 +199,7 @@ class StudioView extends ItemView {
     this.scroll = {};
   }
   async openWorkbench(id, write = false) {
-    if (!this.projects.some(p => p.id === id)) throw Error('作品已不在当前库中');
+    if (!this.projects.some(p => p.id === id)) throw Error(tr('作品已不在当前库中'));
     if (this.loading) await this.ready;
     this.switchProject(id);
     if (!this.index.has(id)) await this.refreshProject(id, false);
@@ -237,14 +238,14 @@ class StudioView extends ItemView {
     const epoch = this.epoch;
     const doc = this.documents.find(d => d.rel_path === rel);
     const file = this.fileFor(doc);
-    if (!file) throw Error('当前作品没有这个文件');
+    if (!file) throw Error(tr('当前作品没有这个文件'));
     if (quote) {
       const text = (await this.app.vault.read(file)).replace(/\r\n/g, '\n');
       const pos = text.indexOf(quote);
-      if (pos < 0) throw Error('原文已变化，未找到该引文');
+      if (pos < 0) throw Error(tr('原文已变化，未找到该引文'));
       line = text.slice(0, pos).split('\n').length;
     }
-    if (this.closed || this.epoch !== epoch) throw Error('作品已切换');
+    if (this.closed || this.epoch !== epoch) throw Error(tr('作品已切换'));
     const location = {line, quote, ...selection};
     if (this.writer.space) return this.writer.space.openFile(file, location);
     if (isChapter(doc)) return this.writer.open(doc, {line: Math.max(0, line - 1), ch: 0});
@@ -255,7 +256,7 @@ class StudioView extends ItemView {
       return dialog(this.app, file.basename, (body, close) => {
         const preview = el(body, 'pre', 'ns-material-preview', text);
         preview.tabIndex = 0;
-        button(body, '关闭', 'x', () => close(true), 'ns-quiet');
+        button(body, tr('关闭'), 'x', () => close(true), 'ns-quiet');
       });
     }
     await this.writer.open(chapter);
@@ -263,7 +264,7 @@ class StudioView extends ItemView {
   }
   async openInObsidian(rel, line = 1) {
     const file = this.fileFor(this.documents.find(d => d.rel_path === rel));
-    if (!file) throw Error('当前作品没有这个文件');
+    if (!file) throw Error(tr('当前作品没有这个文件'));
     if (this.writer.active) await this.writer.exit();
     this.expand(false);
     const w = this.app.workspace;
@@ -277,7 +278,7 @@ class StudioView extends ItemView {
   }
   async memory(at = this.at) {
     const project = this.activeProjectId;
-    if (!project) throw Error('未选择作品');
+    if (!project) throw Error(tr('未选择作品'));
     if (!this.memoryCache || this.memoryCache.at !== at || this.memoryCache.project !== project) {
       const request = this.plugin.callEngine('memory_snapshot', { project, at });
       this.memoryCache = { project, at, request };
@@ -303,11 +304,11 @@ class StudioView extends ItemView {
     const renderer = { library: renderLibrary, directories: renderDirectories, chapters: renderChapters,
       desk: renderDesk, memory: renderMemory, components: renderComponents }[this.screen];
     if (this.failure) {
-      const box = empty(page, 'alert-circle', '无法连接记忆引擎', this.failure);
-      button(box, '重试', 'refresh-cw', () => this.reloadProjects());
-      button(box, '检查设置', 'settings', () => this.plugin.showSettings());
+      const box = empty(page, 'alert-circle', tr('无法连接记忆引擎'), this.failure);
+      button(box, tr('重试'), 'refresh-cw', () => this.reloadProjects());
+      button(box, tr('检查设置'), 'settings', () => this.plugin.showSettings());
     } else if (this.loading && !this.projects.length) {
-      empty(page, 'book-open', '正在读取作品…');
+      empty(page, 'book-open', tr('正在读取作品…'));
     } else if (renderer) {
       try { renderer(this, page); } catch (e) { notify(e); console.error(e); }
     }

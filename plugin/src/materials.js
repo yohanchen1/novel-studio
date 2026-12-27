@@ -1,4 +1,5 @@
 'use strict';
+const { tr } = require('./i18n');
 const { plain } = require('./core');
 
 // Non-chapter documents are the settings library: world rules, outlines, notes and review reports.
@@ -34,7 +35,7 @@ function libraryGroups(documents, filter) {
     return Number(!a[0]) - Number(!b[0]) || compare(a[0], b[0]);
   }).map(([folder, docs]) => ({
     folder,
-    label: folder || '（根目录）',
+    label: folder || tr('（根目录）'),
     docs,
     total: docs.reduce((sum, d) => sum + (d.char_len || 0), 0),
     types: [...new Set(docs.map(d => d.doc_type))].sort(),
@@ -42,7 +43,7 @@ function libraryGroups(documents, filter) {
 }
 function libraryTitle(doc) {
   const base = plain(doc.title);
-  return base && base !== '未命名' ? base : String(doc.rel_path).split('/').pop().replace(/\.md$/i, '');
+  return base && base !== tr('未命名') ? base : String(doc.rel_path).split('/').pop().replace(/\.md$/i, '');
 }
 function libraryIndex(documents, filter) {
   const groups = libraryGroups(documents, filter).map(g => ({
@@ -60,11 +61,11 @@ function sourceFolders(documents) {
   return ['.', ...[...folders].sort(compare)];
 }
 function sourceLabel(source) {
-  if (!source) return '全部资料';
+  if (!source) return tr('全部资料');
   const { folder, doc_type, query } = source;
-  return [folder === '.' ? '仅根目录' : folder && '目录「' + folder + '」',
-    doc_type && '类型「' + DOC_LABELS[doc_type] + '」', query && '含「' + query + '」']
-    .filter(Boolean).join(' · ') || '全部资料';
+  return [folder === '.' ? tr('仅根目录') : folder && tr('目录「') + folder + '」',
+    doc_type && tr('类型「') + tr(DOC_LABELS[doc_type]) + '」', query && tr('含「') + query + '」']
+    .filter(Boolean).join(' · ') || tr('全部资料');
 }
 function widgetDocuments(documents, widget) {
   return widget.sourceError ? [] : libraryDocs(documents, widget.source);

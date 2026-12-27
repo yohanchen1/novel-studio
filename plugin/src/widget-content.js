@@ -1,4 +1,5 @@
 'use strict';
+const { tr, componentLabel } = require('./i18n');
 const { div, el, span, button, tool, field, enter, notify } = require('./ui');
 const { rowsOf } = require('./memory');
 const { count, chapterName } = require('./core');
@@ -15,7 +16,7 @@ function saveLocal(v, section, w, value) {
 
 function motifWidget(v, w, body) {
   const row = div(body, 'ns-row');
-  const input = field(row, '追踪一个词或意象', v.layout().queries?.[w.name] || '');
+  const input = field(row, tr('追踪一个词或意象'), v.layout().queries?.[w.name] || '');
   const output = div(body, 'ns-motif-results');
   let serial = 0;
   async function find() {
@@ -24,43 +25,43 @@ function motifWidget(v, w, body) {
     if (!needle) return;
     const args = { project: v.activeProjectId, needle, doc_types: 'chapter', limit: 100 };
     if (v.at != null) args.chapter_max = v.at;
-    div(output, 'ns-detail', '正在检索…');
+    div(output, 'ns-detail', tr('正在检索…'));
     const hits = await v.plugin.callEngine('grep', args);
     if (serial !== id || !output.isConnected) return;
     output.replaceChildren();
     const files = new Set(hits.map(hit => hit.rel_path));
-    div(output, 'ns-detail', hits.length ? '出现于 ' + files.size + ' 章 · ' + hits.length + (hits.length === 100 ? '+' : '') + ' 段' : '没有找到这个词');
+    div(output, 'ns-detail', hits.length ? tr('出现于 ') + files.size + tr(' 章 · ') + hits.length + (hits.length === 100 ? '+' : '') + tr(' 段') : tr('没有找到这个词'));
     for (const h of hits) {
       const start = Math.max(0, h.text.indexOf(needle) - 12);
-      button(output, '第 ' + (h.chapter_no ?? '—') + ' 章 · ' + h.text.slice(start, start + 46).replace(/\s+/g,' '),
+      button(output, tr('第 ') + (h.chapter_no ?? '—') + tr(' 章 · ') + h.text.slice(start, start + 46).replace(/\s+/g,' '),
         '', () => v.openRelPath(h.rel_path, h.line_start), 'ns-mini-link');
     }
   }
   const search = async () => { await saveLocal(v, 'queries', w, input.value.trim()); return find(); };
-  tool(row, 'search', '追踪', search);
+  tool(row, 'search', tr('追踪'), search);
   enter(input, search);
   if (input.value) find().catch(notify);
 }
 
 function rhythmWidget(v, body, open) {
   const docs = v.chapters().filter(d => v.at == null || (d.chapter_no != null && d.chapter_no <= v.at));
-  if (!docs.length) { div(body, 'ns-detail', '完成首章后可查看字数分布。'); return; }
+  if (!docs.length) { div(body, 'ns-detail', tr('完成首章后可查看字数分布。')); return; }
   const max = Math.max(1, ...docs.map(d => d.char_len));
   const n = docs.reduce((total, d) => total + d.char_len, 0);
   const chart = div(body, 'ns-bars');
   for (const d of docs) {
     const bar = button(chart, '', '', () => open ? open(d.rel_path) : v.openImmersive(d), d.rel_path === v.lastDoc?.rel_path ? 'is-active' : '');
     bar.style.setProperty('--level', Math.max(3, d.char_len / max * 100) + '%');
-    bar.title = chapterName(d) + ' · ' + count(d.char_len) + ' 字';
+    bar.title = chapterName(d) + ' · ' + count(d.char_len) + tr(' 字');
     bar.setAttribute('aria-label', bar.title);
   }
-  div(body, 'ns-detail', count(docs.length) + ' 章 · 平均 ' + count(Math.round(n / docs.length)) + ' 字');
+  div(body, 'ns-detail', count(docs.length) + tr(' 章 · 平均 ') + count(Math.round(n / docs.length)) + tr(' 字'));
 }
 function noteWidget(v, w, body) {
   const area = el(body, 'textarea', 'ns-note');
-  area.placeholder = '写下关于「' + w.name + '」的想法…';
+  area.placeholder = tr('写下关于「') + componentLabel(w) + tr('」的想法…');
   area.value = v.layout().notes?.[w.name] || '';
-  area.setAttribute('aria-label', w.name + '笔记');
+  area.setAttribute('aria-label', componentLabel(w) + tr('笔记'));
   area.addEventListener('input', () => {
     if (body.isConnected) saveLocal(v, 'notes', w, area.value).catch(notify);
   });
@@ -77,27 +78,27 @@ function widgetContent(v, w, body, context = {}) {
   if (w.type === 'rhythm') return rhythmWidget(v, body, context.open);
   if (w.type === 'library') return materialCard(v, w, body, parent => noteWidget(v, w, parent), state => editWidget(v, w, state), context.open);
   const snapshot=div(body,'ns-memory-snapshot');
-  div(snapshot, 'ns-detail', '正在回放…');
+  div(snapshot, 'ns-detail', tr('正在回放…'));
   v.memory().then(mem => {
     if (!snapshot.isConnected) return;
     snapshot.replaceChildren();
     const all = rowsOf(mem);
     if (w.type === 'overview') {
       const overview = div(snapshot, 'ns-overview');
-      for (const [key, title, n] of [['people', '人物', mem.entities.length], ['events', '事件', all.events.length],
-        ['relations', '关系', all.relations.length], ['beliefs', '认知', all.beliefs.length]]) {
+      for (const [key, title, n] of [['people', tr('人物'), mem.entities.length], ['events', tr('事件'), all.events.length],
+        ['relations', tr('关系'), all.relations.length], ['beliefs', tr('认知'), all.beliefs.length]]) {
         const cell = button(overview, '', '', () => memory(key));
         span(cell, 'ns-big-count', count(n)); span(cell, 'ns-detail', title);
       }
     }
     const rows = w.type === 'overview' ? all.events.slice(-2) : all[w.type];
-    if (!rows.length && w.type !== 'overview') div(snapshot, 'ns-detail', '当前时间点暂无' + widgetType(w.type)[0] + '记录。');
+    if (!rows.length && w.type !== 'overview') div(snapshot, 'ns-detail', tr('当前时间点暂无') + widgetType(w.type)[0] + tr('记录。'));
     for (const row of rows) {
       const b = button(snapshot, '', '', () => {
         if (row.source.rel_path) return v.openRelPath(row.source.rel_path, 1, row.source.evidence_quote);
         return memory(w.type === 'states' ? 'people' : w.type === 'overview' ? 'events' : w.type);
       }, 'ns-widget-row');
-      div(b, 'ns-detail', row.title + (row.chapter != null ? ' · 第 ' + row.chapter + ' 章' : ''));
+      div(b, 'ns-detail', row.title + (row.chapter != null ? tr(' · 第 ') + row.chapter + tr(' 章') : ''));
       div(b, 'ns-widget-text', row.text);
     }
   }).catch(e => { if (snapshot.isConnected) snapshot.textContent=e.message; });

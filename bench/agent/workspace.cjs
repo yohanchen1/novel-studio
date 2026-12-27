@@ -102,12 +102,12 @@ async function main() {
     const bundle = fs.readFileSync(path.join(base, 'main.js'), 'utf8');
     await page.addScriptTag({content:'(function (module, require) {\n' + bundle + '\n})(window.module, window.require);'});
     assert.deepEqual(errors, []);
-    await page.evaluate(async () => {
+    await page.evaluate(async language => {
       const p = new window.module.exports();
       let create;
       Object.assign(p, {
         app:{ workspace:{ onLayoutReady(){} } },
-        loadData:async () => ({}), registerView(id, factory) { create=factory; },
+        loadData:async () => ({language}), registerView(id, factory) { create=factory; },
         addRibbonIcon(){}, addCommand(){}, addSettingTab(){}, saveData:async () => {},
         callEngine:async () => ({ entities:[], events:[] }),
       });
@@ -132,7 +132,12 @@ async function main() {
       v.render();
       if (!v.root.querySelector('.ns-book')) throw Error('Missing shelf');
       v.activeProjectId='p';v.go('desk');
-    });
+    },process.argv.includes('--english')?'en':'zh');
+    if (process.argv.includes('--english')) {
+      await require('./language.cjs')(page);
+      assert.deepEqual(errors,[]);
+      return;
+    }
     if (process.argv.includes('--demo')) {
       await require('./demo.cjs')(page,base);
       assert.deepEqual(errors,[]);

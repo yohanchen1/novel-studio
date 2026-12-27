@@ -1,4 +1,5 @@
 'use strict';
+const { tr } = require('./i18n');
 const { pointReading } = require('./assistant-context');
 const { editorTarget } = require('./targets');
 const { el, div, span, icon, button, tool, select, check, act, notify } = require('./ui');
@@ -19,11 +20,11 @@ function toolbar(writer, root) {
   for (const item of commands) {
     if (!item) { span(bar, 'ns-divider'); continue; }
     const [glyph, id, label] = item;
-    const b = tool(bar, glyph, label, () => {
+    const b = tool(bar, glyph, tr(label), () => {
       const editor = writer.editor;
       editor.focus();
       if (id === 'undo' || id === 'redo') return editor[id]();
-      if (!writer.v.app.commands.executeCommandById('editor:' + id)) notify('当前编辑器不支持此操作');
+      if (!writer.v.app.commands.executeCommandById('editor:' + id)) notify(tr('当前编辑器不支持此操作'));
     });
     b.addEventListener('mousedown', e => e.preventDefault());
   }
@@ -39,12 +40,12 @@ function showMenu(writer, key) {
   const { options, v } = writer;
   const save = () => v.plugin.saveSettings();
   if (key === 'style') {
-    div(box, 'ns-kicker', '正文排版');
-    select(box, '正文字体', [['serif', '宋体 · Noto Serif SC'], ['sans', '黑体 · Noto Sans SC'],
-      ['kai', '行楷'], ['native', '跟随 Obsidian']], options.font, value => {
+    div(box, 'ns-kicker', tr('正文排版'));
+    select(box, tr('正文字体'), [['serif', tr('宋体 · Noto Serif SC')], ['sans', tr('黑体 · Noto Sans SC')],
+      ['kai', tr('行楷')], ['native', tr('跟随 Obsidian')]], options.font, value => {
       options.font = value; writer.fit(); return save();
     });
-    for (const [name, label, min, max, step] of [['size', '字号', 14, 30, 1], ['leading', '行距', 1.35, 2.6, 0.05], ['width', '行宽', 460, 1140, 20]]) {
+    for (const [name, label, min, max, step] of [['size', tr('字号'), 14, 30, 1], ['leading', tr('行距'), 1.35, 2.6, 0.05], ['width', tr('行宽'), 460, 1140, 20]]) {
       const row = el(box, 'label', 'ns-slider');
       span(row, '', label);
       const range = el(row, 'input');
@@ -56,18 +57,18 @@ function showMenu(writer, key) {
       };
       range.onchange = act(save);
     }
-    for (const [name, label] of [['fade','淡化非当前段落'], ['typewriter','打字机居中']]) {
+    for (const [name, label] of [['fade',tr('淡化非当前段落')], ['typewriter',tr('打字机居中')]]) {
       check(box, label, options[name], value => { options[name] = value; writer.fit(); return save(); });
     }
-    select(box, '工作室主题', [['dark', '夜航'], ['light', '晨光'], ['paper', '暖纸'],
-      ...(v.settings.themePreset === 'custom' ? [['custom', '自定义']] : [])],
+    select(box, tr('工作室主题'), [['dark', tr('夜航')], ['light', tr('晨光')], ['paper', tr('暖纸')],
+      ...(v.settings.themePreset === 'custom' ? [['custom', tr('自定义')]] : [])],
     v.settings.themePreset, value => v.plugin.setPalette(value));
-    check(box, '格式工具栏', options.toolbar, value => {
+    check(box, tr('格式工具栏'), options.toolbar, value => {
       options.toolbar = value;
       writer.render(); showMenu(writer, 'style');
       return save();
     });
-    div(box, 'ns-detail', 'F8 专注写作 · Alt + ← / → 切章');
+    div(box, 'ns-detail', tr('F8 专注写作 · Alt + ← / → 切章'));
   }
   writer.fit();
 }
@@ -86,33 +87,33 @@ function renderWriting(writer) {
   const prior = root.querySelector('.ns-reader');
   root.replaceChildren();
   const top = div(root, 'ns-ni-top');
-  tool(top, 'arrow-left', '退出写作 · Esc', () => writer.exit(), 'ns-exit');
-  tool(top, 'panel-left', '展开或收起左栏', () => writer.space.toggle('left'), 'ns-rail-toggle-left');
+  tool(top, 'arrow-left', tr('退出写作 · Esc'), () => writer.exit(), 'ns-exit');
+  tool(top, 'panel-left', tr('展开或收起左栏'), () => writer.space.toggle('left'), 'ns-rail-toggle-left');
   const combo = div(top, 'ns-ni-name');
   span(combo, 'ns-ni-project', v.activeProject().name);
   icon(combo, 'chevron-right');
   span(combo, 'ns-ni-title');
-  tool(top, 'chevron-left', '上一章 · Alt + ←', () => writer.step(-1), 'ns-prev-chapter');
-  tool(top, 'chevron-right', '下一章 · Alt + →', () => writer.step(1), 'ns-next-chapter');
+  tool(top, 'chevron-left', tr('上一章 · Alt + ←'), () => writer.step(-1), 'ns-prev-chapter');
+  tool(top, 'chevron-right', tr('下一章 · Alt + →'), () => writer.step(1), 'ns-next-chapter');
   updateChapter(writer);
   div(top, 'ns-space');
   const status = div(top, 'ns-ni-stats');
   span(status, 'ns-ni-wc'); icon(status, 'check'); span(status, 'ns-save-status');
   if (!imm.reading) {
-    const ask = tool(top, 'sparkles', '指定选区或光标给助手 · Alt + K', () => v.assistant.pin(editorTarget(v)));
+    const ask = tool(top, 'sparkles', tr('指定选区或光标给助手 · Alt + K'), () => v.assistant.pin(editorTarget(v)));
     ask.onmousedown=e=>e.preventDefault();
   }
-  tool(top, 'history', '修改记录', () => v.review.history());
-  tool(top, imm.reading ? 'pen-line' : 'book-open-text', imm.reading ? '返回编辑' : '连续阅读', () => writer.setReading(!imm.reading), imm.reading ? 'is-on' : '');
-  tool(top, 'type', '字体与排版', () => showMenu(writer, 'style'), 'ns-menu-trigger');
-  const related=button(top,'作品相关','folder-tree',()=>writer.space.openRelated(),'ns-quiet ns-related-trigger');
-  related.title='打开本书的资料与笔记';
-  related.setAttribute('aria-label','打开作品相关');
-  const picker=button(top,'组件与笔记','panels-top-left',()=>writer.space.picker(),'ns-quiet ns-space-trigger');
-  picker.title='组件与笔记 · 勾选、移动或浮动显示';
-  picker.setAttribute('aria-label','组件与笔记');
-  tool(top, 'panel-right', '展开或收起右栏', () => writer.space.toggle('right'), 'ns-rail-toggle-right');
-  tool(top, writer.options.focus ? 'minimize' : 'focus', '专注写作 · F8', () => writer.toggleFocus(), writer.options.focus ? 'is-on' : '');
+  tool(top, 'history', tr('修改记录'), () => v.review.history());
+  tool(top, imm.reading ? 'pen-line' : 'book-open-text', imm.reading ? tr('返回编辑') : tr('连续阅读'), () => writer.setReading(!imm.reading), imm.reading ? 'is-on' : '');
+  tool(top, 'type', tr('字体与排版'), () => showMenu(writer, 'style'), 'ns-menu-trigger');
+  const related=button(top,tr('作品相关'),'folder-tree',()=>writer.space.openRelated(),'ns-quiet ns-related-trigger');
+  related.title=tr('打开本书的资料与笔记');
+  related.setAttribute('aria-label',tr('打开作品相关'));
+  const picker=button(top,tr('组件与笔记'),'panels-top-left',()=>writer.space.picker(),'ns-quiet ns-space-trigger');
+  picker.title=tr('组件与笔记 · 勾选、移动或浮动显示');
+  picker.setAttribute('aria-label',tr('组件与笔记'));
+  tool(top, 'panel-right', tr('展开或收起右栏'), () => writer.space.toggle('right'), 'ns-rail-toggle-right');
+  tool(top, writer.options.focus ? 'minimize' : 'focus', tr('专注写作 · F8'), () => writer.toggleFocus(), writer.options.focus ? 'is-on' : '');
   if (writer.options.toolbar && !writer.options.focus && !imm.reading) toolbar(writer, root);
   writer.space.mount();
   v.assistant.fab(root, true);
@@ -136,13 +137,13 @@ async function reading(writer) {
     const d = docs[i], file = v.fileFor(d);
     let text;
     try { text = await v.app.vault.read(file); }
-    catch (e) { text = '无法读取 · ' + e.message; }
+    catch (e) { text = tr('无法读取 · ') + e.message; }
     if (!article.isConnected) return;
     const section = el(article, 'section', 'ns-reading-section');
     const oldHeight = viewport.scrollHeight;
     const header = div(section, 'ns-reading-head');
     el(header, 'h2', '', chapterName(d));
-    button(header, '编辑本章', 'pen-line', () => writer.open(d), 'ns-quiet');
+    button(header, tr('编辑本章'), 'pen-line', () => writer.open(d), 'ns-quiet');
     const lines = text.split(/\r?\n/);
     const fm = lines[0]?.trim() === '---' ? lines.findIndex((l, n) => n > 0 && l.trim() === '---') : -1;
     for (let line = fm + 1; line < lines.length; line++) {
@@ -150,7 +151,7 @@ async function reading(writer) {
       if (!value) continue;
       const para = el(section, 'p', '', value);
       pointReading(v.assistant,para,d,text,line);
-      para.title = '双击回到此处编辑';
+      para.title = tr('双击回到此处编辑');
       para.ondblclick = act(() => writer.open(d, { line, ch: 0 }));
     }
     article.insertBefore(section, front ? before.nextSibling : after);

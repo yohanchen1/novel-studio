@@ -1,4 +1,5 @@
 'use strict';
+const { tr } = require('./i18n');
 const { MarkdownRenderer, Component } = require('obsidian');
 const { div, el, span, button, tool, act, dialog, actions, confirmAction, notify } = require('./ui');
 const { bodyText } = require('./core');
@@ -33,14 +34,14 @@ class WritingNote {
     this.field=this.content=null;
     this.doc=doc;
     if (current) {
-      div(this.body,'ns-detail','已固定当前正文。切换章节后，这里会显示原章节。');
-      button(this.body,'回到正文','pen-line',async()=>{
+      div(this.body,'ns-detail',tr('已固定当前正文。切换章节后，这里会显示原章节。'));
+      button(this.body,tr('回到正文'),'pen-line',async()=>{
         await this.space.writer.setReading(false);
         this.space.writer.editor?.focus();
       },'ns-quiet');
       return;
     }
-    div(this.body,'ns-detail','正在打开…');
+    div(this.body,'ns-detail',tr('正在打开…'));
     try {
       await doc.read();
       if (this.sequence!==seq) return;
@@ -51,13 +52,13 @@ class WritingNote {
     } catch (error) {
       if (this.sequence!==seq) return;
       this.body.replaceChildren();
-      div(this.body,'ns-detail','无法打开笔记。' + error.message);
+      div(this.body,'ns-detail',tr('无法打开笔记。') + error.message);
       if (doc.draft) {
-        div(this.body,'ns-detail','文件不可用，下面是原来保留的草稿。');
+        div(this.body,'ns-detail',tr('文件不可用，下面是原来保留的草稿。'));
         const raw=el(this.body,'textarea','ns-space-source');
         raw.readOnly=true;raw.value=doc.draft.text;
       }
-      button(this.body,'重试','refresh-cw',()=>this.load(),'ns-quiet');
+      button(this.body,tr('重试'),'refresh-cw',()=>this.load(),'ns-quiet');
     }
   }
   toolbar() {
@@ -71,14 +72,14 @@ class WritingNote {
     body.replaceChildren();
     const bar=this.toolbar();
     const indexed=v.editorDocument(doc.file);
-    if (indexed) tool(bar,'at-sign','引用到助手',pointDoc(v.assistant,bar,indexed));
-    const pick=tool(bar,'text-select',indexed?'指定选中文字':'仅引用选中的文字',()=>this.point());
+    if (indexed) tool(bar,'at-sign',tr('引用到助手'),pointDoc(v.assistant,bar,indexed));
+    const pick=tool(bar,'text-select',indexed?tr('指定选中文字'):tr('仅引用选中的文字'),()=>this.point());
     pick.onmousedown=e=>e.preventDefault();
-    tool(bar,'pencil','编辑笔记',()=>this.edit(doc.text));
+    tool(bar,'pencil',tr('编辑笔记'),()=>this.edit(doc.text));
     const content=this.content=div(body,'ns-space-markdown');
     content.tabIndex=0;
     const markdown=bodyText(doc.text);
-    if (!markdown.trim()) div(content,'ns-detail','这是空笔记，点击上方铅笔开始写作。');
+    if (!markdown.trim()) div(content,'ns-detail',tr('这是空笔记，点击上方铅笔开始写作。'));
     else if (MarkdownRenderer && Component && markdown.length<500000) {
       const scope=this.component=new Component();
       scope.load();
@@ -94,7 +95,7 @@ class WritingNote {
           const raw=link.getAttribute('data-href') || link.getAttribute('href') || '';
           const [name,heading]=raw.split('#');
           const file=name?v.app.metadataCache.getFirstLinkpathDest(name,this.item.key):doc.file;
-          if (!file || file.extension!=='md') throw Error('未找到链接的 Markdown 笔记');
+          if (!file || file.extension!=='md') throw Error(tr('未找到链接的 Markdown 笔记'));
           this.space.openFile(file,{heading});
         }),true);
       } catch { content.textContent=markdown; }
@@ -140,29 +141,29 @@ class WritingNote {
     const {doc,v,body}=this;
     body.replaceChildren();
     const bar=div(body,'ns-note-actions');
-    const status=this.status=span(bar,'ns-note-path',doc.conflict?'原文已变化':doc.draft?'草稿已保留':'编辑 Markdown');
+    const status=this.status=span(bar,'ns-note-path',doc.conflict?tr('原文已变化'):doc.draft?tr('草稿已保留'):tr('编辑 Markdown'));
     const indexed=!!v.editorDocument(doc.file);
-    const pick=tool(bar,indexed?'sparkles':'at-sign',indexed?'指定笔记选区给助手':'仅引用选中的文字',()=>this.point());
+    const pick=tool(bar,indexed?'sparkles':'at-sign',indexed?tr('指定笔记选区给助手'):tr('仅引用选中的文字'),()=>this.point());
     pick.onmousedown=e=>e.preventDefault();
-    const cancel=button(bar,'取消','',async()=>{
+    const cancel=button(bar,tr('取消'),'',async()=>{
       if (this.saving) return;
-      if (doc.draft && !await confirmAction(v.app,'放弃这份草稿？','原笔记保持不变。','放弃草稿')) return;
+      if (doc.draft && !await confirmAction(v.app,tr('放弃这份草稿？'),tr('原笔记保持不变。'),tr('放弃草稿'))) return;
       await doc.discard();
       await this.load();
     },'ns-quiet');
-    const commit=button(bar,'保存','',()=>this.save(),'ns-primary');
+    const commit=button(bar,tr('保存'),'',()=>this.save(),'ns-primary');
     const input=this.field=el(div(body,'ns-space-paper'),'textarea','ns-space-source');
     input.value=text; input.spellcheck=false;
-    input.setAttribute('aria-label','编辑 · '+this.item.key);
+    input.setAttribute('aria-label',tr('编辑 · ')+this.item.key);
     this.controls=[cancel,commit];
     input.addEventListener('input',()=>{
       const serial=this.sequence;
-      status.textContent='保留草稿中…';
+      status.textContent=tr('保留草稿中…');
       const value=input.value;
       doc.update(value).then(()=>{
         if (this.sequence!==serial || input.value!==value || this.saving) return;
-        status.textContent=doc.conflict?'原文已变化':doc.draft?'草稿已保留':'编辑 Markdown';
-      }).catch(()=>{status.textContent='草稿未落盘，请保存';});
+        status.textContent=doc.conflict?tr('原文已变化'):doc.draft?tr('草稿已保留'):tr('编辑 Markdown');
+      }).catch(()=>{status.textContent=tr('草稿未落盘，请保存');});
     });
     if (this.pending) this.reveal(this.pending);
   }
@@ -176,24 +177,24 @@ class WritingNote {
     else {
       const selection=this.v.doc.getSelection();
       if (!selection?.rangeCount || !this.content?.contains(selection.getRangeAt(0).commonAncestorContainer) ||
-          !(text=selection.toString().trim())) throw Error('请先在这份笔记里选中文字');
+          !(text=selection.toString().trim())) throw Error(tr('请先在这份笔记里选中文字'));
       start=value.indexOf(text);
       if (d && (start<0 || value.indexOf(text,start+1)!==-1)) {
-        throw Error('原文有重复或包含排版标记，请点击铅笔，在编辑区准确指定选段');
+        throw Error(tr('原文有重复或包含排版标记，请点击铅笔，在编辑区准确指定选段'));
       }
       end=start+text.length;
     }
     if (!d) {
-      if (!text.trim()) throw Error('请选择要引用的文字。本书以外的笔记只支持引用选区。');
+      if (!text.trim()) throw Error(tr('请选择要引用的文字。本书以外的笔记只支持引用选区。'));
       const a=this.v.assistant;
-      if (a.busy || a.changing) throw Error('请等本轮结束，再引用选区');
+      if (a.busy || a.changing) throw Error(tr('请等本轮结束，再引用选区'));
       a.recall();
-      reference(a,{key:'excerpt:'+digest(text),label:'笔记摘录',text});
+      reference(a,{key:'excerpt:'+digest(text),label:tr('笔记摘录'),text});
       a.pendingReply=null;
       a.open();
       return;
     }
-    if (this.doc.draft) throw Error('请先保存笔记，再指定选区');
+    if (this.doc.draft) throw Error(tr('请先保存笔记，再指定选区'));
     return this.v.assistant.pin(targetAt(this.v.activeProjectId,d,value,
       textPosition(value,start),textPosition(value,end)));
   }
@@ -202,7 +203,7 @@ class WritingNote {
     const {field,doc,controls,status}=this;
     this.saving=field.readOnly=true;
     controls.forEach(b=>b.disabled=true);
-    status.textContent='正在保存…';
+    status.textContent=tr('正在保存…');
     try {
       doc.assertCurrent();
       if (doc.conflict || await this.v.app.vault.read(doc.file)!==doc.original) {
@@ -210,30 +211,30 @@ class WritingNote {
         return;
       }
       const result=await doc.save(field.value);
-      if (result?.draftCleanupError) notify('已写入原文件，未能同步草稿状态。'+result.draftCleanupError);
+      if (result?.draftCleanupError) notify(tr('已写入原文件，未能同步草稿状态。')+result.draftCleanupError);
       if (!this.disposed) {
         this.saving=false;
         await this.load();
       }
-    } catch (e) { status.textContent='保存失败，草稿已保留';throw e; }
+    } catch (e) { status.textContent=tr('保存失败，草稿已保留');throw e; }
     finally {
       this.saving=field.readOnly=false;
       controls.forEach(b=>b.disabled=false);
     }
   }
   async merge(value) {
-    this.status.textContent='原文已变化';
+    this.status.textContent=tr('原文已变化');
     const latest=new NoteDocument(this.v,this.item.key);
     await latest.read();
-    const merged=await dialog(this.v.app,'笔记在其他位置发生了变化',(body,close)=>{
-      div(body,'ns-detail','请对照最新文件编辑下方草稿。更新草稿后，仍需点击保存才会写入原文件。');
-      div(body,'ns-kicker','文件当前内容');
+    const merged=await dialog(this.v.app,tr('笔记在其他位置发生了变化'),(body,close)=>{
+      div(body,'ns-detail',tr('请对照最新文件编辑下方草稿。更新草稿后，仍需点击保存才会写入原文件。'));
+      div(body,'ns-kicker',tr('文件当前内容'));
       const disk=el(body,'textarea','ns-acp-input ns-note-compare');
       disk.readOnly=true;disk.value=latest.text;
-      div(body,'ns-kicker','你的草稿');
+      div(body,'ns-kicker',tr('你的草稿'));
       const draft=el(body,'textarea','ns-acp-input ns-note-compare');
       draft.value=value;
-      actions(body,close,'更新草稿',()=>close({value:draft.value}));
+      actions(body,close,tr('更新草稿'),()=>close({value:draft.value}));
     });
     if (!merged || this.disposed) return;
     latest.assertCurrent();
@@ -245,7 +246,7 @@ class WritingNote {
   changed() {
     if (this.disposed || this.saving) return;
     if (this.field && (this.doc.draft || this.field.value!==this.doc.text)) {
-      this.status.textContent='原文已变化';
+      this.status.textContent=tr('原文已变化');
       return;
     }
     this.load(!!this.field).catch(notify);
