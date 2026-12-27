@@ -1,14 +1,15 @@
 {
   "name": "novel-studio",
   "private": true,
-  "version": "3.5.0",
+  "version": "3.5.1",
   "scripts": {
     "build": "node build.cjs",
     "test": "node --test test/*.test.js",
-    "lint": "cd .. && eslint --config plugin/eslint.config.cjs plugin/src plugin/test plugin/build.cjs bridge bench/agent",
+    "lint": "cd .. && eslint --config plugin/eslint.config.cjs plugin/src plugin/test plugin/build.cjs bridge bench/agent bench/film site",
     "check": "node build.cjs --check && npm run lint && npm test",
     "verify": "npm run build && npm run check",
     "test:ui": "node ../bench/agent/workspace.cjs",
+    "test:player": "node ../bench/film/test-player.cjs",
     "demo": "node ../bench/agent/workspace.cjs --demo"
   },
   "devDependencies": {

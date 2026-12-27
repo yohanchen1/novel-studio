@@ -20,7 +20,7 @@ module.exports=[
     },
   },
   {
-    files:['plugin/src/**/*.js','bench/agent/**/*.cjs'],
+    files:['plugin/src/**/*.js','bench/agent/**/*.cjs','bench/film/**/*.js','bench/film/**/*.cjs','site/**/*.js'],
     languageOptions:{globals:globals.browser},
   },
 ];

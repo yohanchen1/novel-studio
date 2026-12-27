@@ -14,7 +14,8 @@ async function main() {
   ].find(p => p && fs.existsSync(p));
   const browser = await chromium.launch({ executablePath, headless:true, args:['--disable-background-networking'] });
   try {
-    const page = await browser.newPage({ viewport:{ width:1400, height:880 }, offline:true });
+    const demo = process.argv.includes('--demo');
+    const page = await browser.newPage({ deviceScaleFactor:demo ? 2 : 1, viewport:{ width:1400, height:880 }, offline:true });
     page.setDefaultTimeout(5500);
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
@@ -133,13 +134,13 @@ async function main() {
       if (!v.root.querySelector('.ns-book')) throw Error('Missing shelf');
       v.activeProjectId='p';v.go('desk');
     },process.argv.includes('--english')?'en':'zh');
-    if (process.argv.includes('--english')) {
+    if (process.argv.includes('--english') && !demo) {
       await require('./language.cjs')(page);
       assert.deepEqual(errors,[]);
       return;
     }
-    if (process.argv.includes('--demo')) {
-      await require('./demo.cjs')(page,base);
+    if (demo) {
+      await require('./demo.cjs')(page,base,process.argv.includes('--english'));
       assert.deepEqual(errors,[]);
       return;
     }

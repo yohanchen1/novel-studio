@@ -6,10 +6,17 @@
   color:var(--ns-text); height:30px; font-size:12px; padding:0 7px;
 }
 .ns-native-imm .ns-flow-rail-head .ns-rail-quick.ns-select {
-  width:84px; flex:none; padding:0 5px; font-size:12px; height:26px; background:transparent; color:var(--ns-dim);
+  width:8.75em; flex:none; padding:0 5px; font-size:12px; height:26px; background:transparent; color:var(--ns-dim);
 }
 .ns-native-imm .ns-rail-quick option { color:var(--ns-text); background:var(--ns-panel); }
-.ns-native-imm .ns-flow-rail:has(.is-related) .ns-flow-rail-title { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.ns-native-imm .ns-flow-rail-title { min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+@container rail (max-width:284px) {
+  .ns-ni-right .ns-flow-rail-title { font-size:11px; letter-spacing:0; }
+}
+@container rail (max-width:265px) {
+  .ns-ni-right .ns-flow-rail-title { display:none; }
+  .ns-native-imm .ns-flow-rail-head .ns-rail-quick.ns-select { flex:1; }
+}
 .ns-native-imm .ns-flow-card.is-related:not(.is-folded):not(.is-sized) { flex-grow:3; }
 @media (max-width:980px) {
   .ns-native-imm .ns-ni-top .ns-related-trigger .ns-label { display:none; }
@@ -46,7 +53,7 @@
 .ns-flow-card[data-kind=memory] { --ns-min:210px; }
 .ns-flow-card[data-kind=globalMemory] { --ns-min:270px; flex-grow:2; }
 .ns-native-imm .ns-flow-body.ns-global-memory {
-  display:flex; flex-direction:column; overflow:hidden; gap:7px;
+  display:flex; flex-direction:column; overflow:hidden; gap:7px; container:story-memory / inline-size;
 }
 .ns-global-controls { display:flex; align-items:center; gap:5px; flex:none; }
 .ns-native-imm .ns-global-controls .ns-select {
@@ -54,6 +61,12 @@
 }
 .ns-native-imm .ns-global-controls .ns-select:first-child { flex:1.65; }
 .ns-global-controls .ns-tool { flex:none; }
+/* Let the cutoff and category use full rows in narrow sidebars and floating panels. */
+@container story-memory (max-width:299px) {
+  .ns-native-imm .ns-global-controls { display:grid; grid-template-columns:minmax(0,1fr) auto; }
+  .ns-native-imm .ns-global-controls .ns-select { width:100%; }
+  .ns-native-imm .ns-global-controls .ns-select:first-child { grid-column:1 / -1; }
+}
 .ns-global-results {
   flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin;
   scrollbar-color:color-mix(in srgb,var(--ns-text) 24%,transparent) transparent;
@@ -171,14 +184,14 @@
 }
 .ns-dialog.modal.ns-space-picker { width:min(560px,95vw); padding:22px 24px; }
 .ns-space-target,.ns-space-tabs,.ns-space-choice { display:flex; align-items:center; min-width:0; gap:7px; }
-.ns-space-target { margin:5px 0 13px; }
+.ns-space-target { margin:5px 0 13px; flex-wrap:wrap; }
 .ns-space-picker .ns-space-target.ns-space-saved select.ns-select { flex:1; min-width:105px; height:30px; }
 .ns-space-groups .ns-row { padding-block:8px; border-bottom:1px solid var(--ns-line); }
 .ns-space-groups .ns-line-title { overflow-wrap:anywhere; }
 .ns-space-picker .ns-space-target select.ns-select,.ns-space-choice select.ns-select {
-  font-size:12px; width:78px; height:28px; flex:none; padding:0 6px; background:var(--ns-rail);
+  font-size:12px; width:auto; min-width:6.5em; height:28px; flex:none; padding:0 6px; background:var(--ns-rail);
 }
-.ns-space-tabs { gap:4px; margin-bottom:12px; }
+.ns-space-tabs { gap:4px; margin-bottom:12px; flex-wrap:wrap; }
 .ns-space-tabs .ns-button.ns-quiet { padding:0 10px; font-size:13px; }
 .ns-space-tabs button.ns-quiet[aria-pressed=true] { background:var(--ns-tint); color:var(--ns-accent); font-weight:550; }
 .ns-space-picker .ns-space-list {
@@ -222,7 +235,6 @@
   .ns-space-tabs { gap:0; flex-wrap:wrap; }
   .ns-space-tabs .ns-button.ns-quiet { padding-inline:6px; font-size:12px; }
   .ns-space-choice .ns-icon { display:none; }
-  .ns-space-picker .ns-space-target { flex-wrap:wrap; }
   .ns-space-picker .ns-actions .ns-button { font-size:12px; padding-inline:7px; }
   .ns-space-picker .ns-actions .ns-icon { display:none; }
 }

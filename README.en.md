@@ -1,80 +1,142 @@
-# Novel Studio
+[![Novel Studio for Obsidian Desktop. Watch the 40-second film Tideglass.](./media/cover.en.webp)](https://yohanchen1.github.io/novel-studio/?lang=en)
 
-A writing workspace for long-form fiction in Obsidian Desktop. Keep a manuscript in the native editor while browsing a chapter list, reference notes and story memory. Each book has its own saved arrangements.
+<p align="center">
+  <a href="./README.md">简体中文</a> ·
+  <a href="https://github.com/yohanchen1/novel-studio/releases/download/3.5.1/novel-studio-3.5.1.zip"><strong>Get version 3.5.1</strong></a> ·
+  <a href="https://github.com/yohanchen1/novel-studio/releases/download/3.5.1/sample-book-en.zip">Sample book</a> ·
+  <a href="https://yohanchen1.github.io/novel-studio/?lang=en">40-second film</a> ·
+  <a href="./docs/film.en.md">Transcript & captions</a>
+</p>
 
-[Download](https://github.com/yohanchen1/novel-studio/releases/latest) · [Watch the video](https://raw.githubusercontent.com/yohanchen1/novel-studio/main/media/demo.mp4) · [中文说明](./README.md)
+**Novel Studio** is a workspace for writing fiction in Obsidian. Draft in the native Markdown editor, keep a setting note open next to the page, and look up what a character knew three chapters ago. Your reference panels and the point in time you are inspecting can stay put as you move through the manuscript.
 
-[![Find a memory, check its source, edit a reference and switch chapters](./media/overview.gif)](https://raw.githubusercontent.com/yohanchen1/novel-studio/main/media/demo.mp4)
+For **Obsidian Desktop 1.5.0 or later**. English and Simplified Chinese interfaces. Writing, search and story memory work offline, without an account or AI service.
 
-**21-second demo.** The offline test workspace uses a fictional story. The interface is shown in Chinese. Choose **Settings → Novel Studio → 界面语言 → English** for the English interface. Reload the plugin to update command names and ribbon tooltips. Your manuscript, file names and custom labels keep their original text.
+![Chapter one of Tideglass. Chapters on the left, the manuscript in the center and References above Story memory on the right.](./media/workspace.en.png)
 
-## Try it with a fictional book
+[Get started](#get-started) · [Story memory](#how-long-term-memory-works) · [Panels & shortcuts](#set-up-your-writing-space) · [Backups](#data-and-backups) · [Troubleshooting](#troubleshooting)
 
-1. Place `main.js`, `manifest.json` and `styles.css` from the same release in `.obsidian/plugins/novel-studio/` in a test vault. Reload Obsidian and enable Novel Studio.
-2. Extract the [sample book](https://github.com/yohanchen1/novel-studio/releases/latest/download/sample-book.zip) into the vault. In the command palette, open **Novel Studio → Open Novel Studio workspace**. Choose **Add book → Add existing book** and select the sample folder.
-3. Open a chapter. Click a note in **References** to keep it beside the manuscript. Use the pencil to edit, then save with Ctrl+S or Cmd+S.
-4. In **Story memory**, choose a chapter cutoff and search the book's memory. **Chapter memory** follows the active chapter. Use **Panels & notes** to add panels or move them between the sidebars and floating windows.
+## Get started
 
-No account or external executable is required for local writing, search and frontmatter-based memory.
+[Watch with captions](https://yohanchen1.github.io/novel-studio/?lang=en&cc=en) · [Download the film](https://yohanchen1.github.io/novel-studio/media/demo.en.mp4) · [See the two chapters](./demo/Tideglass/Chapters)
 
-## Organize a manuscript
+1. Download [Novel Studio 3.5.1](https://github.com/yohanchen1/novel-studio/releases/download/3.5.1/novel-studio-3.5.1.zip). Place the enclosed `novel-studio` folder in `.obsidian/plugins/` in a test vault. The `.obsidian/plugins/novel-studio/` directory should directly contain `main.js`, `manifest.json` and `styles.css`.
+2. Reload Obsidian and enable Novel Studio in **Settings → Community plugins**. For English, open **Settings → Novel Studio → 界面语言** and select **English**. The workspace updates immediately. Reload the plugin to update command names and ribbon tooltips.
+3. Extract [Tideglass](https://github.com/yohanchen1/novel-studio/releases/download/3.5.1/sample-book-en.zip) at the root of your test vault. In the command palette, run **Open Novel Studio workspace**. Choose **Add book → Add existing book**, enter `Tideglass` as the book folder and click **Add to library**. The preview should count six Markdown files.
+4. Open chapter two, *The Gauge*. In **Story memory**, search for `mallet` with **Whole book · Latest** selected. Cen Lu thinks someone offshore struck the post. Switch to **Through chapter 1** and click **Show quote**. The original sentence mentions three knocks. Who made them?
+5. Open **References → Worldbuilding → Tide Clock**. Three strikes mean the water has reached the white mark. Read the first paragraph of chapter two again. Where is that mark now? Press `F8` to hide the panels and write the next line.
 
-Use a separate folder for each book. English books can use `Chapters/Chapter 0001 - Harbor.md`, `Outlines/` and `Worldbuilding/`. Chinese folders such as `正文/` and files such as `第0001章-浮标.md` also work. Use Alt + Left or Alt + Right to switch chapters and F8 to hide the panels temporarily. Drag a panel by its handle to float it or move it between sidebars.
+The [Chinese film](https://yohanchen1.github.io/novel-studio/?lang=zh) and [Chinese sample](https://github.com/yohanchen1/novel-studio/releases/download/3.5.1/sample-book.zip) follow the same clue. Both editions are fictional. The films use the plugin in an offline test workspace. The extra line at the end is one possible continuation. The sample leaves that line to you.
+
+<details>
+<summary><strong>Bring an existing manuscript</strong></summary>
+
+Choose one folder inside the vault per book. For a book under `Fiction/Winter Port`, enter `Fiction/Winter Port`. Adding an existing book indexes its files and keeps your original Markdown intact.
+
+```text
+Winter Port/
+├── Chapters/
+│   ├── Chapter 0001 - Pilot.md
+│   └── Chapter 0002 - Foghorn.md
+├── Worldbuilding/
+│   └── Shipping lanes.md
+├── Outlines/
+│   └── Act One.md
+└── Notes/
+    └── Research.md
+```
+
+Local mode also recognizes `正文/第0001章-引航.md`, `设定集/` and `大纲/`. For a file in `Chapters/` without a number in its name, add `chapter: 1` to its frontmatter. Open notes from elsewhere through **Panels & notes → Vault notes**.
+
+For a new project, choose **Add book → Create new book**, pick an existing parent folder in the vault, give the book a title and create the first chapter.
+
+</details>
 
 ## How long-term memory works
 
-The default index reads structured records from the book's Markdown files. Reopening the vault rebuilds the same history from those files. Each record has a chapter number and a source path. An optional quote ties it to the exact passage.
+**A story has a history. A character has a point of view.** You choose which details to record in the `novel_memory` frontmatter of a chapter or note. The default index can reconstruct that history from the book's Markdown after a restart, a change of computer or the end of a chat.
 
-In the fictional sample, Cen Lu works in the south greenhouse in [chapter 1](./demo/潮汐温室/正文/第0001章-浮标.md). By [chapter 2](./demo/潮汐温室/正文/第0002章-潮尺.md) she has moved to the east breakwater.
+[![Search for mallet in chapter two, rewind to chapter one and expand the original quote](./media/recall.en.webp)](https://yohanchen1.github.io/novel-studio/?lang=en&t=9.40&cc=en)
 
-| Cutoff | Duty station | Events | Belief |
-| --- | --- | --- | --- |
-| Chapter 1 | South greenhouse | The buoy sounds three times | No record |
-| Chapter 2 | East breakwater | The buoy sounds and the tide mark disappears | She mistakenly believes someone struck the post |
+| While drafting chapter two | Through chapter 1 | Whole book · Latest |
+| --- | --- | --- |
+| Cen Lu's duty station | South greenhouse | East breakwater |
+| Events so far | The buoy sounds three times | The buoy sounds and the white mark disappears |
+| Her theory about the mallet | No record yet | She thinks someone struck the post. The author marks this as a misunderstanding. |
 
-**Persistence.** Write `novel_memory` in the YAML frontmatter of a chapter or note. You can draft records with an assistant and review them before saving. Plain prose is indexed for search. It does not create facts automatically.
+### Track a clue yourself
 
-**Reconstruction.** The index filters out later records, keeps events in chapter order and uses the latest eligible value for each combination of record type, character and subject. Moving the cutoff changes the view while retaining the history in the original files.
-
-**Evidence.** Expand a quote or open the source file beside the manuscript. If the quoted text changes, check the source and update the record. Use `truth: false` to distinguish a character's mistaken belief from an established fact.
-
-**Assistant context.** Use the star beside a record to include it and its evidence in the next request. The writing assistant still checks the current chapter cutoff. Closing a chat has no effect on the book's records.
-
-### A minimal record
+Open [chapter one](./demo/Tideglass/Chapters/Chapter%200001%20-%20The%20Buoy.md) in source mode. Add this entry below the other `novel_memory` records, before the closing `---`. Keep the indentation.
 
 ```yaml
----
-chapter: 1
-novel_memory:
-  - kind: event
-    person: Mira
-    text: The buoy sounded three times.
-    quote: The hammer struck the post three times.
   - kind: state
-    person: Mira
-    subject: Duty station
-    text: South greenhouse
----
+    person: Cen Lu
+    subject: Carrying
+    text: Brass key
+    quote: took the brass key from its hook.
 ```
 
-A record inherits the file's chapter number unless it specifies its own. Use `state` for an attribute, `relation` with the other character as `subject`, or `belief` with the topic as `subject`. Refresh the book index after changing records.
+Save, let the index update and search for `brass key` in **Story memory**. The key carries forward because chapter two has no newer value for that subject. If Cen Lu hands it over, record the change in chapter two with the same person and subject. Move the cutoff back and forth to check both states.
 
-### Storage options
+The index drops records beyond the cutoff, then keeps the latest state, relationship or belief for each combination of **kind, person and subject**. Events accumulate. The `quote` field holds a literal excerpt, so check it again after revising the source. Plain paragraphs are searchable. Explicit records supply the memory panel. In the film, the author marked the character's mistake with `truth: false`.
 
-| | Local mode | Optional Rust engine |
-| --- | --- | --- |
-| Persistent records | Markdown frontmatter | SQLite in the plugin directory |
-| Retrieval | Chapter cutoff and keyword search | Text chunks, FTS5 search and temporal queries |
-| Backups | Copy the book folder | Keep the book and database together |
+[Field reference and worked example](./docs/memory.en.md) · [Indexer](./plugin/src/local-index.js) · [Snapshot logic](./plugin/src/local-memory.js) · [Optional SQLite engine](./INTEGRATIONS.en.md)
 
-The engine uses its own book list. Switching modes requires adding the book again. YAML records and database records are maintained independently. See [integration details](./INTEGRATIONS.md).
+## Set up your writing space
 
-## Data and optional integrations
+| Task | In the writing view |
+| --- | --- |
+| Keep a reference beside the draft | **References** lists the current book's files by folder. The **Notes** tab keeps the component's original note. Every book has this panel with its own scope. |
+| Work with several notes | In **Panels & notes**, choose a sidebar or floating window. Check files under **Book files** or **Vault notes**. Drag the handles to reorder or resize. Choose **Save layout** to recall that arrangement. |
+| Check a character's knowledge | **Chapter memory** follows the active chapter's events and character states. **Story memory** has an independent cutoff and filters for people, events, relationships and beliefs. |
+| Revise a reference | Click the pencil in a note, then press `Ctrl + S` or `⌘ + S` to update the file. “Draft saved” means the panel still holds a draft. |
+| Keep writing | `Alt + ←` / `Alt + →` switch chapters. `F8` hides or restores the panels. `Esc` closes an expanded view before leaving writing mode. |
+| Request a targeted edit | With an optional assistant configured, select text in the book and press `Alt + K`. Check the target and references, send your request, then review the proposal. |
 
-The plugin stores folder selections, layout, note drafts, revision snapshots and chat history in its plugin directory. Check your vault's sync and backup settings before storing sensitive content.
+[Side-by-side notes](./media/reference.en.png) · [Panel picker](./media/components.en.png) · [Expanded evidence](./media/memory.en.png) · [Focus mode](./media/focus.en.png)
 
-- The optional Rust engine runs a user-selected executable. It uses a separate book list, SQLite database and temporary JSON argument files.
-- Studio Bridge is off by default. Enabling it starts an authenticated loopback server for the CLI and MCP. Keep the connection file private.
-- AI features require Agent Client and an ACP agent. Sending a request may share selected text, references, attachments and context with the chosen provider. The provider may require an account or charge fees.
+### Try an edit with a clear boundary
 
-[Development](./DEVELOPMENT.md) · [Integrations](./INTEGRATIONS.md) · [MIT license](./LICENSE)
+Select only the sentence “The white mark was underwater.” in chapter two. Press `Alt + K`, check the target and attach the *Tide Clock* note as a reference. Ask the assistant to show the water level in the torch beam without explaining the sound. Keep the target on the sentence. The note supplies context.
+
+With a compatible agent and Studio Bridge, inspect the proposed replacement before accepting. Reject the first suggestion to keep the sentence unchanged. If you edit the same passage while waiting, select it again before retrying. [Connect a writing assistant](./INTEGRATIONS.en.md#writing-assistant)
+
+## Data and backups
+
+| What to keep | What to back up |
+| --- | --- |
+| Drafts, worldbuilding and local story memory | The full book folder. Include external notes separately. |
+| Library, layouts, component notes and side-panel drafts | `data.json` in the plugin directory. Replace only the three plugin files on upgrade. |
+| Revision snapshots and local sessions | `.studio-revisions/` and `.studio-sessions/` in the plugin directory. Both may contain manuscript text. |
+| Optional engine records | Close the engine and back up `memory.sqlite` with any existing `-wal` and `-shm` sidecars alongside the book. |
+
+Local mode works offline. The optional Rust engine has a separate library and SQLite database. Add your book again when switching modes. YAML and database records are maintained independently. Studio Bridge is off by default. Enabling it starts an authenticated loopback server. Keep `bridge.json` private.
+
+AI features require a separate Agent Client installation and a compatible ACP agent. Sending a request may share selected passages, references, attachments and context with the chosen service. Check the provider's fees, retention practices and tool permissions. [Configuration and boundaries](./INTEGRATIONS.en.md)
+
+## Troubleshooting
+
+<details>
+<summary>Why are chapters or memories missing?</summary>
+
+Check the selected folder, chapter numbers and indentation. Local mode skips hidden paths and files larger than 8 MiB. After a file edit, choose **Index this book** in the chapter list. **Refresh story memory** in the writing view queries the current index. Check the active engine, cutoff and filters too.
+
+</details>
+
+<details>
+<summary>Where did References or Story memory go?</summary>
+
+Check whether focus mode is on. Use **References** in the top bar or check **Story memory** in **Panels & notes** and choose the right sidebar. On narrow windows a sidebar may open as a drawer. Saved layouts can intentionally have no panels.
+
+</details>
+
+<details>
+<summary>What if the quote and the draft disagree?</summary>
+
+**Show quote** displays the saved excerpt. Open the source chapter, check the current wording and update the record. If a side-panel file has changed externally, compare the retained draft with the new version before saving.
+
+</details>
+
+[Release & checksums](https://github.com/yohanchen1/novel-studio/releases/tag/3.5.1) · [Build, test and render](./DEVELOPMENT.en.md) · [Report an issue](https://github.com/yohanchen1/novel-studio/issues/new) · [MIT](./LICENSE) · [Third-party notices](./THIRD_PARTY_NOTICES.txt)
+
+For bug reports, include the plugin and Obsidian versions, operating system, reproduction steps and a fictional example. Please keep manuscripts, chats and connection credentials private.

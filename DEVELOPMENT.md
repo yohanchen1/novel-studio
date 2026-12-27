@@ -1,36 +1,83 @@
+[← Novel Studio](./README.md)　·　[English](./DEVELOPMENT.en.md)　·　[连接说明](./INTEGRATIONS.md)
+
 # 构建与调试
 
-在独立测试库里开发。示例作品位于 [demo](./demo)，模拟浏览器用虚构文件和内存编辑器测试界面。
+## 最短的验证路径
 
-## 构建
-
-使用 Node.js 24 和 npm。在仓库根目录运行以下命令。
+在仓库根目录使用 Node.js 24 和 npm。用单独的测试库开发，样稿取自 [demo](./demo)。
 
 ```sh
 npm --prefix plugin ci
 npm --prefix plugin run verify
-cargo test --manifest-path engine/Cargo.toml --locked
-```
-
-`plugin/src/main.js` 是插件入口。`plugin/build.cjs` 用 esbuild 打包并生成 CSS 和文件校验清单。只改源码，运行 `npm --prefix plugin run build` 后再复制生成文件。修改版本时同步更新 `plugin/manifest.json`、`plugin/package.json`、锁文件和根目录的 `manifest.json`。
-
-## 在 Obsidian 中调试
-
-把 `plugin/` 中的 `main.js`、`styles.css`、`manifest.json` 复制到测试库的 `.obsidian/plugins/novel-studio/`。禁用再启用插件。用 Ctrl+Shift+I 或 Cmd+Option+I 打开开发者工具，在 Console 查看报错，在 Sources 中定位 `main.js`。提交问题时只提供最小复现和脱敏后的堆栈。
-
-重点检查首次启动、打开空作品、切章、外部修改冲突，以及在无外部引擎时对本地 Markdown 的读取。写作页由 `writer.js` 和 `writing-space.js` 管理，`local-index.js` 提供默认索引。
-
-## 离线界面测试
-
-有本地 Chromium 或 Chrome 时，设置 `CHROME_PATH` 指向浏览器可执行文件。脚本使用离线页面和模拟的 Obsidian 接口。
-
-```sh
 npm --prefix plugin run test:ui
 node bench/agent/workspace.cjs --english
-node bench/agent/workspace.cjs --demo
-ffmpeg -f concat -safe 0 -i temp/demo/frames.txt -vf "fps=24,format=yuv420p" -c:v libx264 -crf 18 -movflags +faststart -an media/demo.mp4
 ```
 
-简体中文和 English 共用组件标识。翻译表位于 `plugin/src/en.json`。新增界面标签时调用 `tr()`，保持自定义名称、原文、文件路径和存储键原样。测试会核对两种语言下的布局和笔记。
+`verify` 从 `plugin/src/` 构建，检查生成文件，运行 ESLint 和 Node 测试。界面测试使用 Playwright Core，需本机有 Chrome、Edge 或 Chromium。找不到浏览器时把 `CHROME_PATH` 设为可执行文件的绝对路径。
 
-模拟测试覆盖主要交互。真实桌面兼容性需要在测试库里单独验证。
+| 改动位置 | 从这里开始 | 如何验证 |
+| --- | --- | --- |
+| 书架与章节 | [library.js](./plugin/src/library.js) · [chapters.js](./plugin/src/chapters.js) | 添加已有文件夹，先看预览数量，再打开第一章 |
+| 写作、组件、浮窗 | [writer.js](./plugin/src/writer.js) · [writing-space.js](./plugin/src/writing-space.js) | `node bench/agent/workspace.cjs --writing --preview` |
+| 语言和窄栏 | [i18n.js](./plugin/src/i18n.js) · [en.json](./plugin/src/en.json) · [布局测试](./bench/agent/language.cjs) | 切到 English，检查 228–480 像素的侧栏与组件选择器 |
+| 本地记忆 | [local-index.js](./plugin/src/local-index.js) · [local-memory.js](./plugin/src/local-memory.js) | `node --test plugin/test/local-index.test.js`，再跑下方的双语样书测试 |
+| 修改审阅 | [targets.js](./plugin/src/targets.js) · [review.js](./plugin/src/review.js) | `node --test plugin/test/targets.test.js`，再跑 `test:ui` |
+| 播放器 | [site](./site) · [播放器测试](./bench/film/test-player.cjs) | `npm --prefix plugin run test:player` |
+
+新增界面文字时通过 `tr()` 取翻译。正文、文件路径、组件自定义名称和持久化标识应保持原样。只改源码，使用 `npm --prefix plugin run build` 重新生成 `plugin/main.js`、`plugin/styles.css` 和校验清单。
+
+## 在 Obsidian 里复核
+
+将 `plugin/` 下的 `main.js`、`styles.css`、`manifest.json` 放入测试库的 `.obsidian/plugins/novel-studio/`。重载插件，打开开发者工具，在 Console 看异常，在 Sources 定位打包的 `main.js`。Windows/Linux 常用 `Ctrl + Shift + I`，macOS 用 `Cmd + Option + I`。
+
+1. 按[安装与试写](./README.md#安装与试写)添加样书。首次加载、从空书架添加和切换语言都要测。
+2. 在第二章把全局记忆切到第一章。展开引文，切换正文，确认面板与时间点保留。再按两次 `F8` 检查布局恢复。
+3. 打开设定笔记，留下草稿，再从另一个编辑器改动磁盘文件。检查保存时能识别冲突。回到正文确认光标和文字保持正确。
+4. 只在测试库验证可选助手。对同一处测试拒绝、接受和撤销。不要用真实稿件作为公开问题附件。
+
+离线界面测试使用内存中的 Obsidian 接口和编辑器替身。真实桌面端的输入法、快捷键、插件冲突和焦点行为需要单独检查。
+
+## 可选引擎
+
+```sh
+cargo test --locked --manifest-path engine/Cargo.toml
+cargo build --release --locked --manifest-path engine/Cargo.toml
+node bench/agent/memory-example.cjs
+node bench/agent/memory-example.cjs --english
+```
+
+最后两条命令用不同的临时 SQLite 库，在新进程里查询第 2、1、2 章。详见[预期值和存储方式](./INTEGRATIONS.md#用临时库验证长期记忆)。
+
+## 重建短片
+
+先运行 `verify`。另外准备 FFmpeg、FFprobe 和支持 H.264 的浏览器。编码需要 libx264、AAC、mov_text 和 libwebp。片中用到 Noto Serif SC、Noto Sans SC、Baskerville Old Face 与 Georgia，系统字体差异可能改变换行。构建插件无需生成影片。
+
+```sh
+node bench/agent/workspace.cjs --demo
+node bench/agent/workspace.cjs --demo --english
+node bench/film/render.cjs zh proof
+node bench/film/render.cjs en proof
+```
+
+[样书测试](./bench/agent/demo.cjs)只读两份虚构样书，检查每种语言的 6 份文档、6 条记录和引文。测试在 `temp/demo/{zh,en}/` 生成界面和定位信息。`proof` 将关键帧及封面底图写入 `temp/film/{zh,en}/`。用 `node bench/film/render.cjs en sample 9.4 18.5 27` 只检查几个时刻。
+
+```sh
+node bench/film/render.cjs zh film
+node bench/film/render.cjs en film
+node bench/film/render.cjs zh hero
+node bench/film/render.cjs en hero
+node bench/film/render.cjs zh loop
+node bench/film/render.cjs en loop
+node bench/film/package.cjs
+npm --prefix plugin run test:player
+```
+
+`film` 默认复用仓库 `media/demo.mp4` 里的音轨。也可在 `film` 后指定自己拥有的 40 秒混音文件。`hero` 生成循环封面，`loop` 生成记忆回放片段。先检查临时输出，再运行 `package.cjs`。它会更新 `media/`，把两份 WebVTT 转成两条内嵌字幕轨，并保留网页用的独立字幕。
+
+## 播放页与发布
+
+`node bench/film/site.cjs` 按白名单组装 `temp/pages/`。测试播放器时会自动组装，临时服务只在本机监听。可在 `temp/player-proof/` 检查中英文截图。测试包含播放、暂停、切换视频、独立字幕、全屏、带时间链接和重播。
+
+发布时检查根目录与 `plugin/` 的 `manifest.json` 一致，版本号也要匹配 `plugin/package.json` 和锁文件。用相同的数字版本打 Git 标签。GitHub Release 需要分开提供 `main.js`、`manifest.json`、`styles.css`，另附安装包、两份样书和 SHA-256 校验清单。
+
+播放器从独立的 `gh-pages` 分支根目录发布，只复制 `temp/pages/` 中核验过的 10 个文件。请核对播放页、README 和样书链接指向同一版。不要发布测试库、配置、令牌、聊天日志、临时目录或未筛选的录屏。
