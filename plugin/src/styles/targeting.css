@@ -1,0 +1,46 @@
+/* Direct targeting and review share the same theme as the manuscript. */
+.ns-acp-panel.is-pointing { opacity:0; pointer-events:none; }
+.ns-surface.ns-point-guide {
+  position:fixed; top:64px; left:50%; transform:translateX(-50%); z-index:1220; max-width:92vw; display:flex; align-items:center;
+  gap:12px; padding:6px 7px 6px 16px; border:1px solid var(--ns-accent); border-radius:12px; background:var(--ns-panel);
+  color:var(--ns-text); font-size:13px; box-shadow:0 4px 18px #0003;
+}
+.ns-pointing :is([data-ns-point],.ns-writing-leaf .cm-line,.ns-root) * { cursor:crosshair !important; }
+body .ns-point-active { outline:2px solid var(--ns-user-accent,#a1d7c7) !important; outline-offset:-1px; background:color-mix(in srgb,var(--ns-user-accent,#a1d7c7) 11%,transparent) !important; }
+.ns-root .ns-widget.ns-point-bound, .ns-root .ns-doc.ns-point-bound { box-shadow:inset 0 0 0 1px var(--ns-accent); border-color:var(--ns-accent); }
+.ns-root .ns-point-bound .ns-point-button { color:var(--ns-accent); background:var(--ns-tint); }
+.ns-root .ns-widget-content, .ns-root .ns-note { scrollbar-width:thin; scrollbar-color:var(--scrollbar-thumb-bg) transparent; }
+.ns-native-imm button.ns-button.ns-select-action {
+  position:fixed; z-index:9; padding:0 12px; height:31px; gap:5px; font-size:12px; border:1px solid var(--ns-border);
+  background:var(--ns-panel); box-shadow:0 3px 15px #0003; color:var(--ns-accent);
+}
+.ns-native-imm button.ns-button.ns-select-action:hover:not(:disabled) { background:var(--ns-rail); }
+.ns-native-imm .ns-select-action svg { width:14px; height:14px; }
+.ns-root .ns-button.ns-point-button,.ns-catalog-labels .ns-point-button { width:26px; height:26px; padding:0; color:var(--ns-muted); }
+.ns-root .ns-point-button .ns-icon svg { width:15px; height:15px; }
+.ns-root .ns-doc .ns-point-button { opacity:.56; }
+.ns-root .ns-doc:hover .ns-point-button, .ns-root .ns-doc .ns-point-button:focus-visible { opacity:1; color:var(--ns-accent); }
+.ns-root .is-grid .ns-doc button.ns-point-button { position:absolute; right:40px; top:9px; }
+.ns-dialog.modal.ns-review { width:min(716px,94vw); padding:24px 27px; }
+.ns-review-source { padding:4px 0 10px; font-size:12px; color:var(--ns-muted); overflow-wrap:anywhere; }
+.ns-review .ns-diff-stat { color:var(--ns-dim); font-size:12px; }
+.ns-review .ns-kicker { margin:13px 0 6px; }
+.ns-diff { border:1px solid var(--ns-line); background:var(--ns-rail); font:400 16px/1.95 var(--ns-title); padding:13px 16px; border-radius:10px; white-space:pre-wrap; overflow-wrap:anywhere; overflow:auto; max-height:28vh; }
+.ns-review .ns-diff .ns-diff-change { padding:1px 3px; border-radius:3px; color:var(--ns-text) !important; box-shadow:none !important; }
+.ns-review .ns-diff.insert { border-left:3px solid #53b696; }
+.ns-review .ns-diff.remove { border-left:3px solid #d48575; }
+.ns-review .ns-diff.insert .ns-diff-change { background:color-mix(in srgb,#53bf9e 24%,var(--ns-rail)) !important; text-decoration:none !important; }
+.ns-review .ns-diff.remove .ns-diff-change { background:color-mix(in srgb,#df7766 21%,var(--ns-rail)) !important; text-decoration:line-through #d48575 !important; }
+.ns-dialog.modal .modal-close-button { color:var(--ns-muted); }
+.ns-root:not(.is-expanded) button.ns-button.ns-fab { bottom:42px; }
+.ns-review-content { margin-bottom:12px; }
+.ns-review textarea.ns-revise { min-height:74px; max-height:35vh; margin-bottom:8px; }
+.ns-review .ns-actions { position:sticky; bottom:0; background:var(--ns-bg); margin:4px 0 0; padding:12px 0 2px; }
+.ns-layout-preview { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,218px),1fr));gap:10px;margin:10px 0; }
+.ns-layout-entry { padding:10px; border-radius:8px; font-size:13px; border:1px solid var(--ns-border); background:var(--ns-rail); color:var(--ns-text); }
+.ns-layout-entry.is-off { opacity:.6; }
+.ns-layout-entry .ns-kicker { margin:0 0 4px; }
+.ns-layout-entry .ns-line-title, .ns-layout-entry .ns-source-result, .ns-history-list .ns-line-title { overflow-wrap:anywhere; white-space:normal; }
+.ns-layout-entry .ns-source-result { color:var(--ns-accent); margin-top:6px; }
+.ns-history-status:not(:empty) { margin:12px 0; }
+.ns-dialog button.ns-history-more { width:100%; margin-top:10px; }

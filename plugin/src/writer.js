@@ -1,0 +1,372 @@
+'use strict';
+const { div, notify, act } = require('./ui');
+const { bodyText, count, clamp } = require('./core');
+const { renderWriting, reading, updateChapter } = require('./writing-ui');
+const { WritingSpace } = require('./writing-space');
+const { validateFile } = require('./edits');
+
+class Writer {
+  constructor(view) { this.v = view; this.imm = null; this.switching = false; }
+  get active() { return !!this.imm; }
+  get doc() { return this.imm?.doc || null; }
+  get editor() { return this.imm?.leaf.view?.editor; }
+  get options() { return this.v.settings.writing; }
+  get space() { return this.imm?.space; }
+
+  cover(chapterOnly = false) {
+    const {doc} = this.v;
+    const layer = div(doc.body, 'ns-writing-transition' + (chapterOnly ? ' is-chapter' : ''));
+    this.transition = layer;
+    return () => {
+      const finish = () => {
+        layer.remove();
+        if (this.transition === layer) this.transition = null;
+      };
+      if (this.v.closed || doc.hidden) return finish();
+      const timeout = setTimeout(finish, 150);
+      doc.defaultView.requestAnimationFrame(() => {
+        clearTimeout(timeout);
+        finish();
+      });
+    };
+  }
+
+  async open(doc, cursor = null) {
+    const v = this.v, { workspace } = v.app;
+    if (this.switching) return;
+    if (v.review.busy) throw Error('请先完成审阅');
+    if (!v.chapters().some(d => d.rel_path === doc.rel_path)) throw Error('请选择当前作品的正文');
+    const file = v.fileFor(doc);
+    if (!file) throw Error('找不到章节，请更新索引');
+    validateFile(v.vaultBase(), v.activeProject(), doc, file);
+    this.space?.restore();
+    const entering = !this.active;
+    if (!entering && this.doc.rel_path === doc.rel_path) {
+      this.setReading(false);
+      if (cursor) this.position(cursor);
+      this.editor?.focus(); return;
+    }
+    this.switching = true;
+    const epoch = v.epoch;
+    let leaf, release;
+    const wasReading = this.imm?.reading;
+    try {
+      if (!entering) {
+        await this.flush();
+        this.remember();
+        leaf = this.imm.leaf;
+      }
+      const initial = await v.app.vault.read(file);
+      if (v.closed || v.epoch !== epoch) throw Error('作品已切换');
+      release = this.cover(!entering);
+      if (entering) leaf = workspace.getLeaf('tab');
+      await leaf.openFile(file, { active: !entering, state: { mode: 'source' } });
+      if (leaf.view?.getMode?.() === 'preview') {
+        const state = leaf.getViewState();
+        await leaf.setViewState({ ...state, active: !entering, state: { ...state.state, mode: 'source' } });
+      }
+      if (v.closed || v.epoch !== epoch || !leaf.view?.editor || leaf.view.file?.path !== file.path) throw Error('未能打开原生编辑器');
+      if (entering) {
+        const root = div(v.doc.body, 'ns-native-imm ns-surface');
+        const cancel = new AbortController();
+        const win = v.doc.defaultView;
+        this.imm = { root, leaf, cancel, menu: null, doc, epoch, lastAt: v.at, original: v.expanded };
+        this.imm.space = new WritingSpace(this);
+        v.root.hidden = true;
+        v.doc.body.classList.add('ns-immersive-mode');
+        const opts = { signal: cancel.signal };
+        win.addEventListener('resize', () => this.fit(), opts);
+        v.doc.addEventListener('pointerdown', e => {
+          if (this.space?.geometry?.overlay && !e.target.closest('.ns-flow-rail,.ns-flow-stage,.ns-ni-top,.modal-container,.ns-dialog')) this.space.hideDrawer();
+          if (this.imm?.menu && !e.target.closest('.ns-flyout, .ns-menu-trigger, .modal-container')) this.closeMenu();
+        }, opts);
+        v.doc.addEventListener('fullscreenchange', () => {
+          if (this.imm?.ownsFullscreen && !v.doc.fullscreenElement) {
+            this.imm.ownsFullscreen = false;
+            this.fit();
+          }
+        }, opts);
+        v.doc.addEventListener('click', act(event => {
+          const current = this.imm;
+          if (!current?.surface?.contains(event.target)) return;
+          const link = event.target.closest('a.internal-link, .cm-hmd-internal-link');
+          if (!link || (!event.ctrlKey && !event.metaKey && link.tagName !== 'A')) return;
+          const target = link.dataset.href || link.textContent;
+          const [path, heading] = target.split('#');
+          const file = v.app.metadataCache?.getFirstLinkpathDest(path, current.file.path);
+          if (!file || file.extension !== 'md') return;
+          event.preventDefault();
+          event.stopPropagation();
+          current.space.openFile(file, {heading});
+        }), { ...opts, capture: true });
+      }
+      const imm = this.imm;
+      if (!imm || v.closed) return;
+      this.clearTimers(imm);
+      const surface = leaf.view.containerEl.closest('.workspace-leaf') || leaf.view.containerEl;
+      if (imm.surface !== surface) imm.surface?.classList.remove('ns-writing-leaf', 'ns-fade');
+      imm.surface = surface;
+      imm.surface.classList.add('ns-writing-leaf');
+      imm.doc = doc; imm.file = file; imm.dirty = false;
+      imm.baseline = initial;
+      this.closeMenu();
+      imm.reading = false;
+      v.lastDoc = doc; v.at = doc.chapter_no ?? null;
+      const saved = v.settings.recent[v.activeProjectId];
+      const target = cursor || (saved?.path === doc.rel_path ? saved.cursor : null);
+      if (entering || wasReading) this.render();
+      else {
+        updateChapter(this);
+        this.space.refresh('chapter');
+      }
+      workspace.setActiveLeaf(leaf, { focus: true });
+      if (entering && this.options.fullscreen && !v.doc.fullscreenElement && v.doc.documentElement.requestFullscreen) {
+        try {
+          await v.doc.documentElement.requestFullscreen();
+          if (this.imm === imm) imm.ownsFullscreen = true;
+          else if (v.doc.fullscreenElement) await v.doc.exitFullscreen();
+        } catch (_) { /* The native editor also works in a window. */ }
+      }
+      if (this.imm !== imm || v.closed) return;
+      this.position(target || { line: 0, ch: 0 });
+      this.editor.focus();
+      this.remember();
+      this.updateStats();
+      v.assistant.refreshContext();
+    } catch (error) {
+      if (entering) {
+        if (this.imm) this.unmount();
+        if (leaf && (!leaf.view?.file || leaf.view.file === file)) leaf.detach();
+      } else if (this.imm && leaf && leaf.view?.file !== this.imm.file) this.unmount();
+      throw error;
+    } finally {
+      this.switching = false;
+      release?.();
+    }
+  }
+
+  position(pos) {
+    const ed = this.editor;
+    if (!ed) return;
+    const line = clamp(Math.floor(pos.line), 0, ed.lineCount() - 1);
+    const point = { line, ch: clamp(Math.floor(pos.ch), 0, ed.getLine(line).length) };
+    ed.setCursor(point);
+    if (line) ed.scrollIntoView({ from: point, to: point }, true);
+    else ed.scrollTo(null, 0);
+  }
+  remember() {
+    const v = this.v, imm = this.imm;
+    if (!imm?.doc || imm.leaf.view?.file !== imm.file || !this.editor) return;
+    v.settings.recent[v.activeProjectId] = { path: imm.doc.rel_path, cursor: this.editor.getCursor(), time: Date.now() };
+    v.settings.lastProject = v.activeProjectId;
+    v.plugin.saveSettings().catch(notify);
+  }
+  async flush() {
+    const imm = this.imm;
+    if (!imm || imm.leaf.view?.file !== imm.file) return;
+    const text = this.editor.getValue();
+    const normal = value => value.replace(/\r\n/g, '\n');
+    const disk = await this.v.app.vault.read(imm.file);
+    if (normal(disk) !== normal(text)) {
+      if (!imm.dirty || normal(disk) !== normal(imm.baseline)) throw Error('文件在编辑器外发生更改，请先检查原文。');
+      if (this.editor.getValue() !== text) throw Error('正在输入，请稍后再切换');
+      await imm.leaf.view.save();
+    }
+    const saved = await this.v.app.vault.read(imm.file);
+    if (normal(saved) !== normal(this.editor.getValue())) throw Error('保存未完成，编辑器将保持打开。');
+    imm.baseline = saved; imm.dirty = false;
+    this.v.updateCount(imm.doc, saved);
+    this.status('已保存');
+  }
+  changed(editor, info) {
+    const imm = this.imm;
+    if (!imm || this.switching || editor !== this.editor || info.file?.path !== imm.file?.path) return;
+    imm.dirty = true;
+    this.status('保存中');
+    clearTimeout(imm.countTimer);
+    imm.countTimer = setTimeout(() => this.updateStats(), 160);
+    if (this.options.typewriter && !imm.reading) {
+      clearTimeout(imm.centerTimer);
+      imm.centerTimer = setTimeout(() => {
+        if (this.imm !== imm || !editor.hasFocus()) return;
+        const cursor = editor.getCursor();
+        editor.scrollIntoView({ from: cursor, to: cursor }, true);
+      }, 75);
+    }
+  }
+  async saved(file) {
+    const imm = this.imm;
+    this.space?.fileChanged(file);
+    if (!imm || imm.file !== file) return;
+    try {
+      const text = await this.v.app.vault.read(file);
+      if (this.imm !== imm || imm.file !== file) return;
+      const matched = text.replace(/\r\n/g, '\n') === this.editor?.getValue().replace(/\r\n/g, '\n');
+      if (matched || !imm.dirty) imm.baseline = text;
+      if (matched) { imm.dirty = false; this.status('已保存'); }
+      this.v.updateCount(imm.doc, text);
+      this.updateStats();
+    } catch (e) { this.status('请核对文件'); }
+  }
+  status(text) {
+    const node = this.imm?.root.querySelector('.ns-save-status');
+    if (node) node.textContent = text;
+  }
+  updateStats() {
+    const imm = this.imm;
+    if (!imm || !this.editor) return;
+    const text = bodyText(this.editor.getValue());
+    const n = count(Array.from(text).length);
+    for (const node of imm.root.querySelectorAll('.ns-ni-wc')) node.textContent = n + ' 字';
+    const para = imm.root.querySelector('.ns-para');
+    if (para) para.textContent = count(text.split('\n').filter(x => x.trim()).length) + ' 个非空行';
+    this.status(imm.dirty ? '保存中' : '已保存');
+  }
+
+  refreshCatalog() {
+    if (!this.imm) return;
+    const doc = this.v.chapters().find(d => d.rel_path === this.doc.rel_path);
+    if (!doc) return;
+    this.imm.doc = doc;
+    this.space.refresh('index');
+  }
+  render() {
+    if (!this.imm) return;
+    if (!this.options.focus) this.resumePanel();
+    renderWriting(this); this.fit(); this.updateStats();
+  }
+  fit() {
+    const imm = this.imm;
+    if (!imm) return;
+    const w = this.v.doc.defaultView.innerWidth;
+    const focus = !!this.options.focus;
+    const dock = this.v.assistant.panel?.hidden ? 0 : this.v.assistant.dockWidth || 0;
+    const top = !focus && this.options.toolbar && !imm.reading ? 94 : 54;
+    const {left,right} = this.space.fit(w,this.v.doc.defaultView.innerHeight-top,dock,focus);
+    const body = this.v.doc.body;
+    const vars = {
+      left: left + 'px', right: right + 'px', top: top + 'px',
+      width: clamp(this.options.width, 460, 1140) + 'px', size: clamp(this.options.size, 14, 30) + 'px',
+      leading: clamp(this.options.leading, 1.35, 2.6),
+      font: ({ serif:'"Noto Serif SC", "Songti SC", SimSun, serif', sans:'"Noto Sans SC", "Microsoft YaHei", sans-serif',
+        kai:'"吴玉生行楷2.0", KaiTi, STKaiti, serif', native:'var(--font-text)' })[this.options.font],
+    };
+    for (const [k, val] of Object.entries(vars)) body.style.setProperty('--ns-write-' + k, val);
+    imm.root.classList.toggle('is-focus', focus);
+    imm.root.classList.toggle('has-menu', !!imm.menu);
+    imm.surface?.classList.toggle('ns-fade', !!this.options.fade);
+    imm.leaf.view?.editor?.cm?.requestMeasure?.();
+  }
+  closeMenu() {
+    const imm = this.imm;
+    if (!imm) return;
+    imm.menu = null; imm.root.querySelector('.ns-flyout')?.remove(); this.fit();
+  }
+  async toggleFocus() {
+    this.options.focus = !this.options.focus;
+    const assistant=this.v.assistant;
+    if (this.options.focus && assistant.panel && !assistant.busy && !assistant.cancelPoint) {
+      this.imm.suspended=assistant.panel;
+      assistant.panel.hidden=true;
+    }
+    this.imm.menu = null; this.render();
+    this.editor?.focus();
+    await this.v.plugin.saveSettings();
+  }
+  resumePanel() {
+    const panel=this.imm?.suspended;
+    if (!panel) return;
+    if (this.v.assistant.panel===panel) panel.hidden=false;
+    this.imm.suspended=null;
+  }
+  async setReading(on) {
+    const imm = this.imm;
+    if (!imm || !!imm.reading === on) return;
+    if (on) await this.flush();
+    if (imm !== this.imm) return;
+    imm.reading = on; imm.menu = null;
+    this.render();
+    if (on) await reading(this);
+    else this.editor?.focus();
+  }
+  async step(delta) {
+    const chapters = this.v.chapters();
+    const index = chapters.findIndex(d => d.rel_path === this.doc?.rel_path);
+    if (index >= 0 && chapters[index + delta]) return this.open(chapters[index + delta]);
+  }
+  escape(e) {
+    if (this.v.doc.querySelector('.suggestion-container, .document-search-container:not([style*="display: none"]), .prompt')) return;
+    e.preventDefault(); e.stopPropagation();
+    if (this.imm.menu) return this.closeMenu();
+    if (this.space.wide) return this.space.restore();
+    if (this.space.geometry?.overlay) return this.space.hideDrawer();
+    if (this.imm.reading) return this.setReading(false);
+    return this.exit();
+  }
+  keydown(e) {
+    if (!this.active) return;
+    if (e.key==='F8' && !this.space.wide) { e.preventDefault();e.stopPropagation();return this.toggleFocus(); }
+    if (this.v.assistant.panel?.contains(e.target)) return;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+      e.preventDefault(); e.stopPropagation();
+      const rec=this.space.recordFor(e.target);
+      if (rec?.note?.field) return rec.note.save();
+      if (rec?.item.kind==='widget') return this.v.plugin.saveSettings();
+      return this.flush();
+    }
+    if (this.space.wide) return;
+    if (e.altKey && ['ArrowRight', 'ArrowLeft'].includes(e.key)) {
+      e.preventDefault(); e.stopPropagation(); return this.step(e.key === 'ArrowRight' ? 1 : -1);
+    }
+  }
+  clearTimers(imm) { clearTimeout(imm.countTimer); clearTimeout(imm.centerTimer); imm.readerCleanup?.(); }
+  unmount() {
+    const imm = this.imm;
+    if (!imm) return;
+    this.resumePanel();
+    imm.space?.dispose();
+    this.imm = null;
+    this.clearTimers(imm);
+    imm.cancel.abort(); imm.root.remove();
+    imm.surface?.classList.remove('ns-writing-leaf', 'ns-fade');
+    const { body } = this.v.doc;
+    body.classList.remove('ns-immersive-mode');
+    for (const k of ['left','right','top','width','size','leading','font']) body.style.removeProperty('--ns-write-' + k);
+    if (imm.ownsFullscreen && this.v.doc.fullscreenElement) this.v.doc.exitFullscreen().catch(() => {});
+    this.v.root.hidden = false;
+    this.v.assistant.fit();
+    this.v.assistant.refreshContext();
+    return imm;
+  }
+  async exit() {
+    if (this.switching || !this.imm) return;
+    this.switching = true;
+    let release;
+    try {
+      await this.flush();
+      this.remember();
+      const v = this.v;
+      release = this.cover();
+      await v.app.workspace.revealLeaf(v.leaf);
+      const imm = this.unmount();
+      if (!imm) return;
+      v.render();
+      if (imm.leaf.view?.file === imm.file) imm.leaf.detach();
+    } finally {
+      this.switching = false;
+      release?.();
+    }
+  }
+  leaveBackground() {
+    // A tab change or external navigation should never close someone else's editor.
+    this.remember(); this.unmount(); this.v.render();
+  }
+  dispose() {
+    this.transition?.remove();
+    if (!this.imm) return;
+    this.remember();
+    const imm = this.unmount();
+    if (!imm.dirty && imm.leaf.view?.file === imm.file) imm.leaf.detach();
+  }
+}
+module.exports = { Writer };

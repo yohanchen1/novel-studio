@@ -1,0 +1,319 @@
+'use strict';
+const { div, el, span, tool, select, button, drag, notify } = require('./ui');
+const { RELATED, definitions, widgetType } = require('./layout');
+const { clamp } = require('./core');
+const { loadSpace, layoutSnapshot, systemPanels, panelId, placePanel, railGeometry, fitFrame, isNotePath } = require('./writing-layout');
+const { openPanels, widgetRows } = require('./writing-picker');
+const { createCard, renderCard, destroyCard } = require('./writing-card');
+
+class WritingSpace {
+  constructor(writer) {
+    this.writer=writer;
+    writer.v.filters.writingMaterials = new Map();
+    const {settings,activeProjectId}=writer.v;
+    this.state=loadSpace(settings.writingSpaces[activeProjectId],settings.immersivePanels,settings.immersiveWidths);
+    if (settings.writingSpaces[activeProjectId]) settings.writingSpaces[activeProjectId]=this.state;
+    this.cards=new Map();
+    this.rails={};
+    this.priority='right';
+    this.depth=1;
+  }
+  get root() { return this.writer.imm?.root; }
+  get v() { return this.writer.v; }
+  get active() { return this.writer.space===this && !this.v.closed; }
+  save() {
+    if (!this.active) return;
+    this.v.settings.writingSpaces[this.v.activeProjectId]=this.state;
+    return this.v.plugin.saveSettings();
+  }
+  changed() {
+    this.refresh();
+    this.save()?.catch(notify);
+  }
+  switchLayout(layout) {
+    if (!this.active) return;
+    if ([...this.cards.values()].some(rec=>rec.note?.saving)) throw Error('正在保存笔记，请稍后切换');
+    this.restore();
+    const previous=layoutSnapshot(this.state);
+    Object.assign(this.state,layoutSnapshot(layout));
+    this.previous=previous;
+    this.drawer=this.state.items.find(i=>i.lane!=='float' && !this.state[i.lane].hidden)?.lane || null;
+    if (this.drawer) this.priority=this.drawer;
+    if (this.writer.options.focus) {
+      this.writer.options.focus=false;
+      this.writer.render();
+    }
+    this.changed();
+  }
+  picker(lane='right',section='widgets') {
+    this.restore();
+    this.writer.closeMenu();
+    return openPanels(this,lane,section);
+  }
+  expand(rec) {
+    if (!this.active || this.wide || !rec.box.isConnected) return;
+    const layer=div(this.root,'ns-flow-stage'+(rec.item.kind==='widget'?' ns-flow-widget':''));
+    const top=div(layer,'ns-flow-stage-top');
+    const back=button(top,'返回布局','arrow-left',()=>this.restore(),'ns-quiet');
+    back.title='返回布局 · Esc';
+    const title=this.describe(rec.item).title;
+    span(top,'ns-flow-stage-name',title);
+    span(top,'ns-detail','Esc');
+    layer.setAttribute('role','region');
+    layer.setAttribute('aria-label',(rec.item.kind === 'globalMemory' ? '展开阅读' : '铺开写')+' · '+title);
+    const {surface}=this.writer.imm;
+    this.wide={rec,layer,surface,wasInert:surface.inert,scroll:rec.body.scrollTop};
+    surface.inert=true;
+    for (const node of this.root.children) if (node!==layer) node.inert=true;
+    layer.appendChild(rec.body);
+    const input=rec.body.querySelector('textarea:not([hidden])');
+    (input || back).focus({preventScroll:true});
+  }
+  restore() {
+    const info=this.wide;
+    if (!info) return;
+    const {rec,layer,surface,wasInert,scroll}=info;
+    this.wide=null;
+    rec.box.insertBefore(rec.body,rec.handle);
+    layer.remove();
+    surface.inert=wasInert;
+    for (const node of this.root.children) node.inert=false;
+    rec.body.scrollTop=scroll;
+    if (rec.box.isConnected) rec.expand.focus({preventScroll:true});
+  }
+  describe(item) {
+    const {kind,key}=item;
+    if (kind==='data') {
+      const [title,glyph]=widgetType(key);
+      return {...item,title,glyph,detail:'本书数据',widget:{name:title,type:key,builtin:true}};
+    }
+    if (kind==='widget') {
+      const w=definitions(this.v.activeProject(),this.v.layout()).find(x=>x.name===key);
+      const [detail,glyph]=widgetType(w?.type);
+      return {...item,title:key,glyph,detail,widget:w};
+    }
+    if (kind==='note') return {...item,title:key.split('/').pop().slice(0,-3),glyph:'file-text',detail:key};
+    const [title,glyph,detail]=systemPanels[kind];
+    return {...item,title,glyph,detail};
+  }
+  mount() {
+    this.restore();
+    const root=this.root;
+    for (const lane of ['left','right']) {
+      if (!this.rails[lane]) this.rails[lane]=this.rail(lane);
+      root.appendChild(this.rails[lane].box);
+    }
+    if (!this.floats) this.floats=div(root,'ns-flow-floats');
+    else root.appendChild(this.floats);
+    this.refresh('chapter');
+  }
+  rail(lane) {
+    const left=lane==='left', label=left?'左栏':'右栏';
+    const box=div(this.root,'ns-ni-'+lane+' ns-flow-rail');
+    const head=div(box,'ns-flow-rail-head');
+    const name=span(head,'ns-flow-rail-title',left?'写作导航':'写作空间');
+    if (!left) {
+      this.quick=select(head,'在写作页打开组件',[['','打开组件']],'',id=>{
+        this.quick.value='';
+        const row=this.quickRows?.find(r=>panelId(r)===id);
+        if (row) this.open({kind:row.kind,key:row.key},'right');
+      });
+      this.quick.classList.add('ns-rail-quick');
+    }
+    tool(head,'plus','在'+label+'添加组件或笔记',()=>this.picker(lane));
+    tool(head,'panel-'+lane+'-close','收起'+label,()=>this.toggle(lane));
+    const list=div(box,'ns-flow-stack');
+    const splitter=div(box,'ns-splitter');
+    splitter.setAttribute('role','separator');
+    splitter.setAttribute('aria-orientation','vertical');
+    splitter.setAttribute('aria-label','调整'+label+'宽度');
+    splitter.tabIndex=0;
+    const resize=(width,dx)=>{
+      this.state[lane].width=clamp(Math.round(width+(left?dx:-dx)),228,840);
+      this.priority=lane;
+      this.writer.fit();
+    };
+    drag(splitter,()=>({width:box.offsetWidth}),(start,dx)=>resize(start.width,dx),()=>this.save());
+    splitter.onkeydown=e=>{
+      if (!['ArrowLeft','ArrowRight'].includes(e.key)) return;
+      e.preventDefault();e.stopPropagation();
+      resize(box.offsetWidth,e.key==='ArrowLeft'?-16:16);
+      this.save()?.catch(notify);
+    };
+    return {box,name,list};
+  }
+  refresh(reason='change') {
+    if (!this.active || !this.floats) return;
+    const ids=new Set(this.state.items.map(panelId));
+    for (const [id,rec] of this.cards) {
+      if (ids.has(id)) continue;
+      if (this.wide?.rec===rec) this.restore();
+      destroyCard(rec);this.cards.delete(id);
+    }
+    const counts={left:0,right:0,float:0};
+    for (const item of this.state.items) {
+      const id=panelId(item);
+      let rec=this.cards.get(id);
+      if (!rec) { rec=createCard(this,item);this.cards.set(id,rec); }
+      rec.item=item;
+      const target=item.lane==='float'?this.floats:this.rails[item.lane].list;
+      const next=target.children[counts[item.lane]++];
+      if (next!==rec.box) target.insertBefore(rec.box,next || null);
+      try { renderCard(this,rec,reason); }
+      catch (e) { rec.body.textContent='无法显示面板。'+e.message; }
+    }
+    for (const side of ['left','right']) {
+      this.rails[side].name.textContent=(side==='left'?'写作导航':'写作空间')+' · '+counts[side];
+    }
+    this.quickRows=widgetRows(this.v).filter(r=>r.kind!=='template');
+    const options=this.quickRows.map(r=>[panelId(r),(ids.has(panelId(r))?'✓ ':'')+r.title]);
+    const signature=JSON.stringify(options);
+    if (this.quickSignature!==signature) {
+      this.quickSignature=signature;
+      this.quick.replaceChildren();
+      el(this.quick,'option','','打开组件').value='';
+      for (const [id,title] of options) el(this.quick,'option','',title).value=id;
+      this.quick.value='';
+    }
+    this.writer.fit();
+    this.writer.updateStats();
+  }
+  fit(width, height, dock, focus) {
+    const g=this.geometry=railGeometry(this.state,width,dock,this.priority,this.drawer,focus);
+    if (!g.overlay && !focus) this.drawer=null;
+    const root=this.root;
+    root.style.setProperty('--ns-flow-dock',dock+'px');
+    root.classList.toggle('has-drawer',!!g.overlay);
+    for (const lane of ['left','right']) {
+      const rail=this.rails[lane];
+      if (!rail) continue;
+      rail.box.hidden=!g[lane];
+      rail.box.style.width=g[lane]+'px';
+      rail.box.classList.toggle('is-overlay',g.overlay===lane);
+      const toggle=root.querySelector('.ns-rail-toggle-'+lane);
+      toggle?.setAttribute('aria-pressed',String(!!g[lane]));
+    }
+    if (this.floats) {
+      this.floats.hidden=focus;
+      let index=0;
+      for (const rec of this.cards.values()) {
+        if (rec.item.lane!=='float') continue;
+        const frame=fitFrame(rec.item,width-dock,height,index++);
+        Object.assign(rec.box.style,{left:frame.x+'px',top:frame.y+'px',width:frame.width+'px',height:frame.height+'px'});
+      }
+    }
+    return {left:g.overlay==='left'?0:g.left,right:dock+(g.overlay==='right'?0:g.right)};
+  }
+  hideDrawer() {
+    if (!this.drawer) return;
+    this.drawer=null; this.writer.fit();
+  }
+  show(lane) {
+    if (this.writer.options.focus) {
+      this.writer.options.focus=false;
+      this.writer.render();
+    }
+    if (lane!=='float') {
+      this.state[lane].hidden=false;
+      this.priority=this.drawer=lane;
+    } else this.drawer=null;
+  }
+  toggle(lane) {
+    if (!this.state.items.some(i=>i.lane===lane)) return this.picker(lane);
+    if (this.geometry?.[lane]) {
+      this.state[lane].hidden=true;
+      this.drawer=null;
+    } else this.show(lane);
+    this.writer.fit();
+    return this.save();
+  }
+
+  openRelated() {
+    const rec=this.open({kind:'widget',key:RELATED},'right');
+    rec?.body.querySelector('.ns-library-tab')?.click();
+    return rec;
+  }
+  open(value,lane='right') {
+    if (!this.active) return;
+    this.restore();
+    let item=this.state.items.find(i=>panelId(i)===panelId(value));
+    if (!item) {
+      const siblings=this.state.items.filter(i=>i.lane===lane);
+      const top=siblings.findIndex(i=>i.kind==='widget' && i.key===RELATED);
+      const before=lane==='right' && value.kind==='widget' && value.key===RELATED ? siblings[0]
+        : lane==='right' && top>=0 ? siblings[top+1] : null;
+      item=placePanel(this.state,value,lane,before && panelId(before));
+    }
+    delete item.collapsed;
+    this.show(item.lane);
+    this.changed();
+    const rec=this.cards.get(panelId(item));
+    if (item.lane==='float') rec.box.style.zIndex=String(++this.depth);
+    else rec.box.scrollIntoView({block:'nearest',inline:'nearest'});
+    return rec;
+  }
+  openFile(file,location={}) {
+    if (!this.active || !isNotePath(file?.path)) throw Error('请选择知识库里的 Markdown 文件');
+    if (file.path===this.writer.imm.file.path) {
+      this.restore();
+      const editor=this.writer.editor;
+      const found=location.quote ? editor.getValue().indexOf(location.quote) : -1;
+      this.writer.position(found<0 ? {line:Math.max(0,(location.line || 1)-1),ch:0} : editor.offsetToPos(found));
+      editor.focus();
+      return;
+    }
+    const rec=this.open({kind:'note',key:file.path},location.lane || 'right');
+    rec.note?.reveal(location);
+    return rec;
+  }
+  openWidget(target) {
+    if (!this.describe({kind:'widget',key:target.name}).widget) throw Error('组件已移除');
+    const rec=this.open({kind:'widget',key:target.name});
+    if (target.widget?.type==='library') {
+      rec.body.querySelector(target.mode==='layout'?'.ns-library-tab':'.ns-library-notes')?.click();
+    }
+    const input=rec.body.querySelector('textarea.ns-note:not([hidden])');
+    if (input && target.from && target.to) {
+      const offset=pos=>input.value.split('\n').slice(0,pos.line).reduce((sum,line)=>sum+line.length+1,0)+pos.ch;
+      input.focus();input.setSelectionRange(offset(target.from),offset(target.to));
+    }
+    rec.box.classList.add('ns-point-active');
+    setTimeout(()=>rec.box.classList.remove('ns-point-active'),1300);
+  }
+  remove(item) {
+    if (!this.active || !item) return;
+    if (this.cards.get(panelId(item))?.note?.saving) throw Error('正在保存笔记，请稍后关闭');
+    this.state.items=this.state.items.filter(row=>panelId(row)!==panelId(item));
+    this.changed();
+  }
+  move(item,lane,before=null,frame=null) {
+    if (!this.active) return;
+    if (frame) item={...item,frame};
+    const placed=placePanel(this.state,item,lane,before);
+    this.show(lane);this.changed();
+    const rec=this.cards.get(panelId(placed));
+    if (lane==='float') rec.box.style.zIndex=String(++this.depth);
+    else rec.box.scrollIntoView({block:'nearest',inline:'nearest'});
+  }
+  reorder(item,offset) {
+    const siblings=this.state.items.filter(i=>i.lane===item.lane);
+    const index=siblings.findIndex(i=>panelId(i)===panelId(item));
+    if (!siblings[index+offset]) return;
+    const next=siblings[index+(offset>0?2:-1)];
+    this.move(item,item.lane,next?panelId(next):null);
+  }
+  fileChanged(file) {
+    this.cards.get('note:'+file.path)?.note?.changed();
+  }
+  recordFor(node) {
+    if (this.wide?.layer.contains(node)) return this.wide.rec;
+    const box=node.closest?.('.ns-flow-card');
+    return box && this.cards.get(box.dataset.panelId);
+  }
+  dispose() {
+    this.restore();
+    for (const rec of this.cards.values()) destroyCard(rec);
+    this.cards.clear();
+  }
+}
+module.exports = { WritingSpace };

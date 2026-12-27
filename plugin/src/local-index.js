@@ -1,0 +1,102 @@
+'use strict';
+const path = require('node:path');
+const { bodyText, digest, within } = require('./core');
+const { isNotePath } = require('./writing-layout');
+const { readFacts, snapshot } = require('./local-memory');
+
+function documentInfo(file, rel, raw, frontmatter = {}) {
+  const stem = rel.split('/').pop().slice(0,-3);
+  const chapter = rel.split('/').includes('正文') || /^(?:第\s*\d+\s*章|\d+[-_ ])/.test(stem);
+  const doc_type = chapter ? 'chapter' : /设定/.test(rel) ? 'setting' : /大纲/.test(rel) ? 'outline'
+    : /审查|报告/.test(rel) ? 'review' : 'note';
+  const number = Number(frontmatter.chapter ?? stem.match(/(?:^第\s*|^)(\d+)/)?.[1]);
+  const chapter_no = chapter && Number.isSafeInteger(number) && number >= 0 ? number : null;
+  const title = String(frontmatter.title || bodyText(raw).match(/^#\s+(.+)$/m)?.[1] || stem);
+  return {rel_path:rel, doc_type, chapter_no, title, char_len:Array.from(bodyText(raw)).length,
+    facts:readFacts(frontmatter,chapter_no,rel), mtime:file.stat.mtime, size:file.stat.size};
+}
+
+// Store only selected folder paths, never an extra copy of the manuscript.
+class LocalIndex {
+  constructor(plugin) {
+    this.plugin = plugin;
+    this.catalogs = new Map();
+  }
+  get vault() { return this.plugin.app.vault; }
+  get base() { return this.vault.adapter.getBasePath(); }
+  books() {
+    const result = [];
+    for (const folder of this.plugin.settings.localBooks) {
+      if (typeof folder !== 'string' || folder.split('/').some(p=>!p || p.startsWith('.'))) continue;
+      const root_path = path.resolve(this.base, folder);
+      if (!within(this.base, root_path) || !this.vault.getAbstractFileByPath(folder)?.children) continue;
+      result.push({id:'local_'+digest(folder).slice(0,16),name:folder.split('/').pop(),root_path,folder});
+    }
+    return result;
+  }
+  async run(op, args) {
+    if (op === 'project_list') return this.books();
+    if (op === 'project_add') {
+      const folder = path.relative(this.base, args.root).split(path.sep).join('/');
+      if (!within(this.base, args.root) || !this.vault.getAbstractFileByPath(folder)?.children) throw Error('请先选择库内的作品目录');
+      const list = this.plugin.settings.localBooks;
+      if (!list.includes(folder)) {
+        list.push(folder);
+        await this.plugin.saveSettings();
+      }
+      return this.books().find(book=>book.folder===folder);
+    }
+    const book = this.books().find(item=>item.id===args.project);
+    if (!book) throw Error('找不到作品目录');
+    if (op === 'project_show' || op === 'index_project') {
+      const previous = this.catalogs.get(book.id) || new Map();
+      const current = new Map();
+      let updated = 0;
+      for (const file of this.vault.getMarkdownFiles()) {
+        if (!file.path.startsWith(book.folder+'/')) continue;
+        const rel = file.path.slice(book.folder.length+1);
+        if (!isNotePath(rel) || file.stat.size > 8388608) continue;
+        let doc = previous.get(rel);
+        if (!doc || doc.mtime !== file.stat.mtime || doc.size !== file.stat.size) {
+          const raw = await this.vault.cachedRead(file);
+          const fm = this.plugin.app.metadataCache?.getFileCache(file)?.frontmatter;
+          doc = documentInfo(file, rel, raw, fm);
+          updated++;
+        }
+        current.set(rel, doc);
+      }
+      this.catalogs.set(book.id, current);
+      if (op === 'index_project') return {scanned:current.size, updated};
+      const documents = [...current.values()].map(({facts, ...metadata})=>metadata);
+      const chapter_chars = documents.reduce((n,d)=>n+(d.doc_type === 'chapter' ? d.char_len : 0),0);
+      return {documents, stats:{chapter_chars}};
+    }
+    if (op === 'memory_snapshot' || op === 'events_list') {
+      const facts = [...(this.catalogs.get(book.id)?.values() || [])].flatMap(doc=>doc.facts);
+      const memory = snapshot(facts,args.at);
+      if (op === 'memory_snapshot') return memory;
+      return memory.events.filter(row=>row.chapter_no >= (args.chapter_min ?? 0)).slice(0,args.limit || 50);
+    }
+    if (op === 'search' || op === 'grep') {
+      const needle = (args.needle || args.query || '').trim();
+      const hits = [];
+      if (!needle) return hits;
+      for (const doc of this.catalogs.get(book.id)?.values() || []) {
+        if (args.doc_types && doc.doc_type !== args.doc_types) continue;
+        if (args.chapter_max != null && (doc.chapter_no == null || doc.chapter_no > args.chapter_max)) continue;
+        const file = this.vault.getAbstractFileByPath(book.folder+'/'+doc.rel_path);
+        if (!file) continue;
+        const lines = (await this.vault.cachedRead(file)).split(/\r?\n/);
+        for (const [i,text] of lines.entries()) {
+          if (op === 'grep' ? text.includes(needle) : text.toLowerCase().includes(needle.toLowerCase())) {
+            hits.push({...doc, text, line_start:i+1});
+            if (hits.length >= (args.limit || 50)) return hits;
+          }
+        }
+      }
+      return hits;
+    }
+    throw Error('此操作需要配置记忆引擎');
+  }
+}
+module.exports = { LocalIndex, documentInfo };

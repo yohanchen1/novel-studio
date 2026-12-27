@@ -1,0 +1,21 @@
+{
+  "name": "novel-studio",
+  "private": true,
+  "version": "3.4.0",
+  "scripts": {
+    "build": "node build.cjs",
+    "test": "node --test test/*.test.js",
+    "lint": "cd .. && eslint --config plugin/eslint.config.cjs plugin/src plugin/test plugin/build.cjs bridge bench/agent",
+    "check": "node build.cjs --check && npm run lint && npm test",
+    "verify": "npm run build && npm run check",
+    "test:ui": "node ../bench/agent/workspace.cjs",
+    "demo": "node ../bench/agent/workspace.cjs --demo"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "eslint": "10.17.0",
+    "globals": "17.15.1",
+    "lucide": "0.475.0",
+    "playwright-core": "1.56.1"
+  }
+}

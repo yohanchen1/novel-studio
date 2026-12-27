@@ -1,0 +1,122 @@
+/* Shared typography and controls are scoped to the studio, including dialogs. */
+.ns-host.view-content { padding:0 !important; overflow:hidden; }
+.ns-surface, body.ns-immersive-mode .ns-writing-leaf {
+  --ns-bg:var(--ns-user-bg,#121619);
+  --ns-rail:var(--ns-user-bg2,#181e21);
+  --ns-panel:var(--ns-user-panel,#1d2428);
+  --ns-text:var(--ns-user-text,#f2f1e9);
+  --ns-dim:var(--ns-user-dim,#b0b9bd);
+  --ns-muted:var(--ns-user-faint,#89969c);
+  --ns-accent:var(--ns-user-accent,#a1d7c7);
+  --ns-border:var(--ns-user-border,#30393e);
+  --ns-line:color-mix(in srgb,var(--ns-border) 73%,transparent);
+  --ns-hover:color-mix(in srgb,var(--ns-text) 6%,transparent);
+  --ns-tint:color-mix(in srgb,var(--ns-accent) 11%,transparent);
+  --ns-font:"Noto Sans SC","Microsoft YaHei UI",sans-serif;
+  --ns-title:"Noto Serif SC","Songti SC",SimSun,serif;
+  --ns-number:Georgia,"Noto Serif SC",serif;
+  --background-primary:var(--ns-bg);
+  --background-secondary:var(--ns-rail);
+  --text-normal:var(--ns-text);
+  --text-muted:var(--ns-dim);
+  --text-faint:var(--ns-muted);
+  --interactive-accent:var(--ns-accent);
+  --text-on-accent:var(--ns-bg);
+  --background-modifier-border:var(--ns-border);
+  --background-modifier-hover:var(--ns-hover);
+  --scrollbar-thumb-bg:color-mix(in srgb,var(--ns-muted) 28%,transparent);
+  --scrollbar-active-thumb-bg:var(--ns-muted);
+}
+.ns-surface {
+  font:400 14px/1.6 var(--ns-font); color:var(--ns-text); text-align:left;
+  letter-spacing:0; text-indent:0; font-variant-numeric:tabular-nums;
+  -webkit-app-region:no-drag;
+}
+.ns-surface *, .ns-surface *::before, .ns-surface *::after { box-sizing:border-box; }
+.ns-surface :is(h1,h2,h3,p,article,main,section,nav,summary) {
+  margin:0; padding:0; color:inherit; font:inherit; text-decoration:none; text-indent:0;
+  text-align:inherit; border:0; background:none; box-shadow:none; letter-spacing:inherit;
+}
+.ns-surface :is(h1,h2,h3)::before, .ns-surface :is(h1,h2,h3)::after { display:none; }
+.ns-surface[hidden], .ns-surface [hidden] { display:none !important; }
+.ns-surface ::selection { background:color-mix(in srgb,var(--ns-accent) 31%,transparent); }
+.ns-surface :is(input,textarea,select,button) { font-family:var(--ns-font); letter-spacing:0; margin:0; }
+.ns-surface button.ns-button {
+  appearance:none; position:relative; display:inline-flex; align-items:center; justify-content:center;
+  min-width:0; height:36px; min-height:0; max-width:100%; gap:8px; margin:0; padding:0 14px;
+  border:1px solid var(--ns-border); border-radius:8px; background:var(--ns-panel);
+  font:500 13px/1.5 var(--ns-font); color:var(--ns-text); text-indent:0; white-space:nowrap;
+  text-align:center; box-shadow:none; cursor:pointer; user-select:none; flex:0 0 auto;
+  transition:background-color .16s,color .16s,border-color .16s,box-shadow .16s,transform .16s;
+}
+.ns-surface button.ns-button:hover:not(:disabled) { background-color:var(--ns-hover); border-color:var(--ns-muted); color:var(--ns-text); }
+.ns-surface .ns-button:active:not(:disabled) { transform:translateY(1px); }
+.ns-surface button.ns-button:disabled { cursor:default; opacity:.42; }
+.ns-surface .ns-button.ns-quiet, .ns-surface .ns-button.ns-tool {
+  color:var(--ns-dim); background:transparent; border-color:transparent; padding:0 8px; height:32px;
+}
+.ns-surface button.ns-tool { width:32px; padding:0; border-radius:7px; }
+.ns-surface button:is(.ns-tool,.ns-quiet):hover:not(:disabled) { border-color:transparent; color:var(--ns-accent); }
+.ns-surface button.ns-primary { color:var(--ns-bg); background:var(--ns-accent); font-weight:650; border-color:transparent; }
+.ns-surface button.ns-primary:hover:not(:disabled) {
+  color:var(--ns-bg); background-color:color-mix(in srgb,var(--ns-accent) 85%,var(--ns-text)); border-color:transparent;
+}
+.ns-surface :is(.ns-button,.ns-select,.ns-field,textarea,summary,input):focus-visible { outline:2px solid var(--ns-accent); outline-offset:2px; }
+.ns-surface .ns-icon { display:inline-flex; align-items:center; justify-content:center; line-height:1; flex:0 0 auto; color:inherit; }
+.ns-surface .ns-icon svg { display:block; width:17px; height:17px; stroke-width:1.7; color:inherit; transform:none; }
+.ns-surface .ns-label, .ns-surface .ns-crumb { overflow:hidden; text-overflow:ellipsis; min-width:0; white-space:nowrap; }
+.ns-surface .ns-row, .ns-surface .ns-actions, .ns-surface .ns-line { display:flex; align-items:center; gap:10px; min-width:0; }
+.ns-surface .ns-wrap { flex-wrap:wrap; }
+.ns-surface .ns-line { gap:16px; padding:16px 0; border-bottom:1px solid var(--ns-line); }
+.ns-surface .ns-line:last-child { border-bottom:none; }
+.ns-surface .ns-line-title { color:var(--ns-text); font-weight:550; font-size:14px; }
+.ns-surface .ns-space { flex:1 1 0; min-width:0; }
+.ns-surface .ns-grow { flex:1 1 0; min-width:0; overflow-wrap:anywhere; }
+.ns-surface .ns-detail { color:var(--ns-muted); font-size:12px; line-height:1.65; font-weight:400; white-space:normal; overflow-wrap:anywhere; }
+.ns-surface .ns-explanation { color:var(--ns-dim); font-size:14px; margin:10px 0 20px; line-height:1.9; }
+.ns-surface .ns-kicker { font-size:12px; letter-spacing:.07em; color:var(--ns-muted); margin:18px 0 8px; font-weight:550; }
+.ns-surface .ns-number { font-size:13px; color:var(--ns-muted); font-weight:500; letter-spacing:.04em; }
+.ns-surface .ns-field, .ns-surface select.ns-select, .ns-surface input.ns-field[type="search"] {
+  background:var(--ns-panel); border:1px solid var(--ns-border); border-radius:8px; box-shadow:none;
+  width:100%; min-width:0; color:var(--ns-text); height:36px; padding:0 12px; font:400 13px/1.4 var(--ns-font);
+}
+.ns-surface .ns-row>.ns-field { flex:1 1 110px; }
+.ns-surface select.ns-select { width:auto; appearance:auto; line-height:normal; padding:0 10px; max-width:100%; cursor:pointer; }
+.ns-surface select.ns-select option { background:var(--ns-panel); color:var(--ns-text); font:13px var(--ns-font); }
+.ns-surface .ns-search { position:relative; display:flex; align-items:center; min-width:0; max-width:100%; color:var(--ns-muted); }
+.ns-surface .ns-search .ns-icon { position:absolute; left:12px; pointer-events:none; z-index:1; }
+.ns-surface .ns-search .ns-icon svg { width:15px; height:15px; }
+.ns-surface .ns-search input.ns-field[type="search"] { padding:0 10px 0 36px; background-color:var(--ns-rail); }
+.ns-surface .ns-field:focus, .ns-surface .ns-search input.ns-field:focus { border-color:var(--ns-accent); outline:none; }
+.ns-surface input::placeholder, .ns-surface textarea::placeholder { color:var(--ns-muted); opacity:1; }
+.ns-surface .ns-check { cursor:pointer; display:flex; align-items:center; gap:10px; color:var(--ns-dim); font-size:13px; min-height:30px; }
+.ns-surface .ns-check input[type=checkbox] { appearance:auto; accent-color:var(--ns-accent); border:0; box-shadow:none; width:15px; height:15px; cursor:pointer; }
+.ns-surface .ns-check input[type=checkbox]::after { display:none; }
+.ns-surface .ns-empty {
+  grid-column:1/-1; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center;
+  gap:12px; padding:clamp(28px,7cqi,84px) 12px; overflow-wrap:anywhere;
+}
+.ns-surface .ns-empty>.ns-icon svg { width:32px; height:32px; color:var(--ns-accent); stroke-width:1.35; }
+.ns-surface .ns-empty-title { font:600 20px/1.6 var(--ns-title); }
+.ns-surface .ns-empty .ns-detail { font-size:13px; max-width:440px; }
+.ns-surface .ns-form { display:grid; gap:12px; margin:18px 0; }
+.ns-surface .ns-form select { width:100%; }
+.ns-surface .ns-actions { justify-content:flex-end; margin-top:22px; }
+.ns-dialog.modal { box-sizing:border-box; width:min(480px,94vw); max-width:94vw; background:var(--ns-bg); color:var(--ns-text); padding:26px; border:1px solid var(--ns-border); border-radius:16px; }
+.ns-dialog .modal-title { font:600 22px/1.5 var(--ns-title); color:var(--ns-text); }
+.ns-dialog .modal-content { color:var(--ns-dim); padding:4px; max-height:76vh; overflow:auto; }
+.ns-dialog button.ns-option, .ns-dialog button.ns-theme-row { width:100%; text-align:left; justify-content:flex-start; margin:3px 0; height:45px; border:0; background:transparent; gap:14px; }
+.ns-dialog button.ns-theme-row[aria-pressed=true] { background:var(--ns-tint); color:var(--ns-accent); }
+.ns-theme-row[aria-pressed=false]>.ns-icon { visibility:hidden; }
+.ns-swatches { display:flex; }
+.ns-swatches span { width:22px; height:22px; border:1px solid #8884; border-radius:50%; margin-left:-4px; }
+.ns-dialog .ns-crop { display:block; width:min(100%,290px); max-height:50vh; margin:10px auto; cursor:move; touch-action:none; }
+.ns-dialog .ns-range { width:100%; margin:12px 0; accent-color:var(--ns-accent); }
+.ns-surface .is-busy svg { animation:ns-turn 1.2s linear infinite; }
+@keyframes ns-turn { to { transform:rotate(360deg); } }
+@media (prefers-reduced-motion:reduce) {
+  .ns-surface *, .ns-surface *::before, .ns-surface *::after { animation:none !important; transition:none !important; scroll-behavior:auto !important; }
+}
+/* Obsidian 弹窗必须高于工作室写作层（.ns-native-imm z=90）与助手面板（z=1200） */
+body .modal-container { z-index: 3000; }
+body .modal-backdrop { z-index: 2999; }

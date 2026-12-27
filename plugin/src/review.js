@@ -1,0 +1,250 @@
+'use strict';
+const { el, div, span, button, actions, dialog, empty, notify } = require('./ui');
+const { count } = require('./core');
+const { digest, difference, validateFile, validateNote, checkedContent, editorMatches, Journal } = require('./edits');
+const { changeLayout, definitions, widgetType, actionLabels } = require('./layout');
+const { isLibraryDoc, widgetDocuments, sourceLabel } = require('./materials');
+const { layoutChanges, restoreLayout } = require('./layout-history');
+const { noteDraftId } = require('./writing-files');
+
+function renderDiff(parent, edit) {
+  const { offset, before, removed, inserted } = edit;
+  const left = before.slice(Math.max(0, offset - 105), offset);
+  const right = before.slice(offset + removed.length, offset + removed.length + 105);
+  div(parent, 'ns-diff-stat', '第 ' + edit.line + ' 行　− ' + count(Array.from(removed).length) + ' 字　＋ ' + count(Array.from(inserted).length) + ' 字');
+  for (const [label, text, kind] of [['原文', removed, 'remove'], ['修改后', inserted, 'insert']]) {
+    div(parent, 'ns-kicker', label);
+    const section = div(parent, 'ns-diff ' + kind);
+    span(section, '', (offset > left.length ? '…' : '') + left);
+    span(section, 'ns-diff-change', text || (kind === 'remove' ? '（插入位置）' : '（删除）'));
+    span(section, '', right + (offset + removed.length + right.length < before.length ? '…' : ''));
+  }
+}
+
+function layoutSide(area, label, widget, docs) {
+  const box = div(area, 'ns-layout-entry' + (!widget || widget.enabled ? '' : ' is-off'));
+  div(box,'ns-kicker',label);
+  if (!widget) { div(box,'ns-detail','无此组件'); return; }
+  div(box, 'ns-line-title', widget.name + ' · ' + widgetType(widget.type)[0]);
+  const pos = widget.position, size = widget.size;
+  div(box, 'ns-detail', [widget.enabled ? (widget.collapsed ? '收起' : '显示') : '停用',
+    pos ? '(' + pos.x + ', ' + pos.y + ')' : '自动排列',
+    size ? size.width + ' × ' + size.height : '自适应'].join(' · '));
+  if (widget.type === 'library') {
+    div(box, 'ns-source-result', widget.sourceError || (sourceLabel(widget.source) +
+      ' · ' + widgetDocuments(docs,widget).length + ' 份'));
+  }
+}
+
+function renderLayoutDiff(parent, project, edit, docs) {
+  const old = JSON.parse(edit.before), next = JSON.parse(edit.after);
+  const delta = layoutChanges(old,next);
+  if (!delta) {
+    renderDiff(parent, difference(JSON.stringify(old,null,2), JSON.stringify(next,null,2)));
+    return;
+  }
+  const byName = layout => new Map(definitions(project,layout).map(w=>[w.name,w]));
+  const a = byName(old), b = byName(next);
+  const names = delta.changes.map(c=>c.name);
+  const removed = names.filter(name=>a.has(name) && !b.has(name));
+  const added = names.filter(name=>!a.has(name) && b.has(name));
+  const renamed = removed.length === 1 && added.length === 1 && names.length === 2;
+  for (const {name,keys} of delta.changes) {
+    if (renamed && name === added[0]) continue;
+    const to = renamed ? added[0] : name;
+    if (keys.some(k=>k !== 'notes' && k !== 'queries')) {
+      const area = div(parent, 'ns-layout-preview');
+      layoutSide(area,'当前',a.get(name),docs);
+      layoutSide(area,'修改后',b.get(to),docs);
+    }
+    for (const key of ['notes','queries']) {
+      const before = old[key]?.[name] || '', after = next[key]?.[to] || '';
+      const label = key === 'notes' ? '笔记' : '追踪词';
+      if (before === after) {
+        if (before && keys.includes('custom')) div(parent,'ns-detail','保留原有' + label + ' · ' + count(Array.from(before).length) + ' 字');
+        continue;
+      }
+      div(parent,'ns-line-title',to + ' · ' + label);
+      renderDiff(parent,difference(before,after));
+    }
+  }
+}
+
+class Review {
+  constructor(view) { this.view = view; }
+
+  cancel() { this.modal?.close(); }
+  get busy() { return !!this.lock; }
+
+  // Hold a single review across the complete transaction, including rollback.
+  async propose({ kind, target, edit, origin, signal, undoOf, file, doc, trusted = false, compose, preview }) {
+    if (this.busy) throw Error('已有待审修改，请先完成当前审阅');
+    if (edit.before === edit.after) throw Error('没有变化');
+    const v = this.view, p = v.activeProject(), app = v.app;
+    const epoch = v.epoch;
+    const journal = new Journal(v.settings, p.id);
+    const check = () => {
+      if (signal?.aborted || v.closed || v.activeProjectId !== p.id || epoch !== v.epoch) throw Error('会话或作品已变化，操作取消');
+      if (file && !(kind==='note' && trusted) && v.settings.writingDrafts?.[noteDraftId(p.id,file.path)]) {
+        throw Error('写作空间中还有这份文稿的草稿，请先保存或放弃草稿');
+      }
+      if (kind === 'note') {
+        validateNote(v,target,file);
+        if (v.writer?.imm?.file === file) throw Error('这篇笔记已在正文编辑器中打开，请直接编辑正文');
+      } else if (file && (v.fileFor(doc) !== file || file.path !== v.vaultRelOf(target))) throw Error('文件已移动，请重新读取');
+      if (kind === 'material' && (!file || !v.documents.some(d => d.rel_path === target &&
+        d.doc_type === doc.doc_type && isLibraryDoc(d)))) throw Error('资料已移出本书或分类已变化');
+    };
+    check();
+    this.lock = true;
+    try {
+      const title = kind === 'note' ? '审阅笔记修改' : kind === 'material' ? '审阅资料修改' : file ? '审阅正文修改' : '审阅工作台修改';
+      const approved = trusted || await dialog(app, undoOf ? '还原快照' : title, (body, close, modal) => {
+        this.modal = modal;
+        div(body, 'ns-review-source', '《' + p.name + '》　' + target + '　·　' + origin);
+        const content = div(body, 'ns-review-content');
+        const draw = () => {
+          content.replaceChildren();
+          if (preview || file) renderDiff(content, preview || edit); else renderLayoutDiff(content, p, edit, v.documents);
+        };
+        draw();
+        let field;
+        if (compose) {
+          div(body, 'ns-kicker', '提交前可继续修改');
+          field = el(body, 'textarea', 'ns-acp-input ns-revise');
+          field.value = compose.text;
+          field.setAttribute('aria-label', '修改建议');
+          field.rows = 4;
+        }
+        div(body, 'ns-detail', '接受后创建本地快照。若原内容有变化，此操作将取消。');
+        const accept = actions(body, close, undoOf ? '确认还原' : '接受修改', () => close(true), '拒绝');
+        if (field) field.oninput = () => {
+          try {
+            const next = compose.build(field.value);
+            edit = next.edit; preview = next.preview;
+            draw(); accept.disabled = false;
+          } catch (e) { content.textContent = e.message; accept.disabled = true; }
+        };
+        signal?.addEventListener('abort', () => close(false), { once: true });
+      }, 'ns-review');
+      this.modal = null;
+      if (!approved) return { status: 'rejected' };
+      check();
+      const entry = await journal.prepare(kind, target, edit, origin, undoOf);
+      try {
+        check();
+        if (file) {
+          if (kind !== 'note') validateFile(v.vaultBase(), p, doc, file);
+          await app.vault.process(file, current => checkedContent(app, file, edit, current, check));
+        } else {
+          await v.plugin.store.commitLayout(p.id,edit,check);
+        }
+      } catch (error) {
+        if (!error.keepPending) await entry.discard();
+        throw error;
+      }
+      try { await entry.commit(); }
+      catch (e) { notify('修改已生效，快照仍在待核验列表。' + e.message); }
+      if (file) {
+        if (doc) {
+          v.plugin.queueIndex(p.id);
+          v.updateCount(doc, edit.after);
+        }
+        v.writer?.space?.fileChanged(file);
+      } else {
+        v.render();
+      }
+      if (!trusted) notify(undoOf ? '已还原，可在修改记录中查看' : '已接受修改，已保存快照');
+      return { status: 'applied', revision: entry.id, target, version: digest(edit.after) };
+    } finally { this.lock = false; this.modal = null; }
+  }
+
+  async layout(action, args, signal, trusted = false, source = 'Studio Bridge') {
+    const v = this.view, before = v.layout();
+    const space=v.writer?.space;
+    const after = changeLayout(v.activeProject(), before, action, args);
+    const result=await this.propose({ kind: 'layout', target: (actionLabels[action] || '修改') + ' · ' + (args.name || '工作台'),
+      edit: { before: JSON.stringify(before), after: JSON.stringify(after) }, signal, trusted,
+      origin: trusted ? '本地操作' : source });
+    if (action==='add' && !trusted && result.status==='applied' && space && space===v.writer.space) {
+      try { space.open({kind:'widget',key:args.name},'right'); }
+      catch (error) { notify('组件已保存，无法自动打开。'+error.message); }
+    }
+    return result;
+  }
+
+  async history() {
+    const v = this.view, p = v.activeProject();
+    if (!p) throw Error('请先选择作品');
+    const journal = new Journal(v.settings, p.id);
+    const epoch = v.epoch;
+    const active = () => v.activeProjectId === p.id && !v.closed && v.epoch === epoch;
+    const first = await journal.page();
+    if (!active()) return;
+    const id = await dialog(v.app, '修改记录 · ' + p.name, (body, close) => {
+      const list = div(body,'ns-history-list');
+      const status = div(body,'ns-detail ns-history-status');
+      let skipped = 0, cursor;
+      const more = button(body,'查看更早的记录','chevron-down',async () => {
+        if (!cursor || more.disabled) return;
+        more.disabled = true;
+        try {
+          const next = await journal.page({before:cursor});
+          if (!active()) return close(null);
+          append(next);
+        } finally { more.disabled = false; }
+      },'ns-quiet ns-history-more');
+      function append(page) {
+        for (const row of page.entries) {
+          const line = div(list,'ns-line');
+          const text = div(line,'ns-grow');
+          div(text,'ns-line-title',row.target);
+          div(text,'ns-detail',new Date(row.time).toLocaleString('zh-CN') + ' · ' + row.origin +
+            (row.pending ? ' · 待核验' : ''));
+          button(line,row.undoOf ? '恢复' : '撤销','undo-2',()=>close(row.id),'ns-quiet');
+        }
+        skipped += page.skipped.length;
+        status.textContent = skipped ? '有 ' + skipped + ' 条记录无法读取，已跳过并保留原文件。' : '';
+        cursor = page.next;
+        more.hidden = !cursor;
+      }
+      append(first);
+      if (!first.entries.length && !skipped && !cursor) empty(body,'history','还没有快照','接受的改稿和组件变更会保存在这里。');
+    });
+    if (!id || !active()) return;
+    return this.restore(await journal.read(id),p);
+  }
+  async undo(id) {
+    const v = this.view, p = v.activeProject();
+    if (!p) throw Error('请先选择作品');
+    const entry = await new Journal(v.settings,p.id).read(id);
+    return this.restore(entry,p);
+  }
+  async restore(entry, p) {
+    const v = this.view;
+    if (entry.projectId !== p.id || v.activeProjectId !== p.id || v.closed) throw Error('作品已切换');
+    if (!['material','text','layout','note'].includes(entry.kind)) throw Error('未知快照类型');
+    const note = entry.kind === 'note' ? v.app.vault.getAbstractFileByPath(entry.target) : null;
+    if (entry.kind === 'note') validateNote(v,entry.target,note);
+    const doc = note ? v.editorDocument(note) : entry.kind === 'material' ? v.documents.find(d => d.rel_path === entry.target && isLibraryDoc(d)) :
+      entry.kind === 'text' ? v.chapters().find(d => d.rel_path === entry.target) : null;
+    if (entry.kind !== 'layout' && !doc && !note) throw Error('找不到原文件');
+    const file = note || (doc ? v.fileFor(doc) : null);
+    if (doc && !file) throw Error('请检查文件路径');
+    if (file && !note) validateFile(v.vaultBase(), p, doc, file);
+    const current = file ? await v.app.vault.read(file) : JSON.stringify(v.layout());
+    if (v.activeProjectId !== p.id || v.closed) throw Error('作品已切换');
+    let restored = entry.before;
+    if (file) {
+      if (digest(current) !== entry.afterHash) throw Error('此版本之后已有改动，为避免覆盖，未执行还原');
+      editorMatches(v.app, file, current);
+    } else {
+      restored = restoreLayout(entry,current);
+      const count = layout=>definitions(p,layout).filter(w=>!w.global).length;
+      if (count(JSON.parse(restored)) > Math.max(32,count(v.layout()))) throw Error('恢复后普通组件将超过 32 个，请先移除不需要的组件');
+    }
+    return this.propose({ kind: entry.kind, target: entry.target, file, doc, edit: difference(current, restored),
+      undoOf: entry.id, origin: '撤销 · ' + entry.origin });
+  }
+}
+module.exports = { Review };
