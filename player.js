@@ -9,10 +9,20 @@ const seek = byId('seek');
 const level = byId('level');
 const cc = byId('cc');
 const cover = byId('premiere');
-const duration = 40;
+const query = new URL(location.href).searchParams;
+// Existing time-coded links point into the original film.
+const film = ['studio', 'story'].includes(query.get('film')) ? query.get('film') : query.has('t') ? 'story' : 'studio';
+const studio = film === 'studio';
+const duration = studio ? 48 : 40;
+const stem = studio ? 'studio' : 'demo';
+const rate = byId('speed');
+document.documentElement.dataset.film = film;
+seek.max = duration;
 const project = 'https://github.com/yohanchen1/novel-studio';
 const editions = {
   zh: {
+    studio: '工作台与 AI', story: '长期记忆', films: '选择短片', speed: '播放速度',
+    study: '分步细看', close: '退出细看', previous: '上一步', next: '下一步',
     title: '潮汐温室', feature: '写作短片', hour: '凌晨四点', question: ['谁敲了', '三下？'],
     intro: '岑露以为有人在敲木桩。翻回第一章，她究竟听见了什么？',
     script: '分镜与字幕', download: '下载 MP4', sample: '下载样书', plugin: '获取插件',
@@ -25,6 +35,8 @@ const editions = {
     blocked: '请点击播放继续。', fullscreenError: '此设备暂时无法进入全屏。',
   },
   en: {
+    studio: 'Workspace & AI', story: 'Story memory', films: 'Choose a film', speed: 'Playback speed',
+    study: 'Step through', close: 'Exit steps', previous: 'Previous step', next: 'Next step',
     title: 'Tideglass', feature: 'Short film', hour: '4:00 A.M.', question: ['Who knocked', 'three times?'],
     intro: 'Cen Lu thinks someone struck the post. What did she actually hear in chapter one?',
     script: 'Transcript', download: 'Save MP4', sample: 'Get sample', plugin: 'Get plugin',
@@ -37,8 +49,21 @@ const editions = {
     blocked: 'Press play to continue.', fullscreenError: 'Full screen is unavailable on this device.',
   },
 };
-const times = [0, 4.65, 8.55, 14.65, 20.95, 30.65];
-const query = new URL(location.href).searchParams;
+if (studio) {
+  Object.assign(editions.zh, {
+    title: '我的工作台', feature: '写作演示',
+    intro: '独写时只留正文。推敲时，把设定拖到手边，选中一句交给 AI。',
+    points: ['挑选面板', '把目录拖到左边', '让笔记浮在手边', '存两套布局，随时切换', '选中设定，问 AI', '指定只改这一句', '审阅并接受修改'],
+    credit: '虚构样书 · 模拟 AI 回复 · 原创配乐',
+  });
+  Object.assign(editions.en, {
+    title: 'Your desk', feature: 'Workspace tour',
+    intro: 'Draft on a clear page. Bring back your notes to revise, then ask AI about a single line.',
+    points: ['Pick your panels', 'Drag chapters to the left', 'Float a note', 'Save and switch layouts', 'Ask AI about a rule', 'Edit just one sentence', 'Review the change'],
+    credit: 'Fictional sample · Scripted AI replies · Original score',
+  });
+}
+const times = [...new Set(window.studioGuides[film].map(frame => frame[0]))];
 let lang = query.get('lang') === 'en' ? 'en' : 'zh';
 let words = editions[lang];
 let pending = null;
@@ -49,17 +74,38 @@ const stamp = t => '00:' + String(Math.floor(t)).padStart(2, '0');
 const clamp = n => Math.max(0, Math.min(duration, Number(n) || 0));
 const now = () => pending ?? video.currentTime;
 const isPlaying = () => !video.paused && !video.ended;
-const file = () => './media/demo' + (lang === 'en' ? '.en' : '') + '.mp4';
+const file = () => './media/' + stem + (lang === 'en' ? '.en' : '') + '.mp4';
+
+for (const el of document.querySelectorAll('.duration')) el.textContent = stamp(duration);
+const guide = window.createGuide({video, film, now, jump, translate: () => ({lang, words}),
+  onMode() { drawCaption(); remember(now()); },
+});
 
 function link(t) {
   const url = new URL(location.href);
   url.search = '';
+  url.searchParams.set('film', film);
   url.searchParams.set('lang', lang);
+  if (guide.step) url.searchParams.set('step', guide.step);
   if (t > 0 && t < duration) url.searchParams.set('t', t.toFixed(2));
   if (cc.value !== 'off') url.searchParams.set('cc', cc.value);
   return url;
 }
+function refreshLinks() {
+  for (const tab of document.querySelectorAll('[data-film][href]')) {
+    const other = tab.dataset.film;
+    const u = new URL(location.href);
+    u.search = '';
+    u.searchParams.set('film', other);
+    u.searchParams.set('lang', lang);
+    if (cc.value !== 'off') u.searchParams.set('cc', cc.value);
+    tab.href = u.href;
+    if (other === film) tab.setAttribute('aria-current', 'page');
+    else tab.removeAttribute('aria-current');
+  }
+}
 function remember(t) {
+  refreshLinks();
   if (location.protocol !== 'file:') history.replaceState(null, '', link(t));
 }
 function setName(element, title) {
@@ -87,7 +133,13 @@ const buttons = times.map((t, i) => {
   mark.textContent = stamp(t);
   mark.dateTime = 'PT' + t + 'S';
   btn.append(label, mark);
-  btn.addEventListener('click', () => jump(t, true));
+  btn.addEventListener('click', () => {
+    if (guide.step) guide.scene(t);
+    else jump(t, true);
+    if (player.getBoundingClientRect().top < 0) {
+      player.scrollIntoView({block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});
+    }
+  });
   byId('scenes').append(btn);
   if (i) {
     const tick = document.createElement('span');
@@ -100,6 +152,7 @@ const buttons = times.map((t, i) => {
 function syncPlay() {
   icon('play', isPlaying() ? 'pause' : 'play');
   byId('watch').textContent = video.ended ? words.replay : words.watch;
+  cover.setAttribute('aria-label', byId('watch').textContent + ' · ' + words.title);
   cover.hidden = isPlaying() || (!video.ended && now() > 0);
 }
 function syncTime() {
@@ -107,8 +160,9 @@ function syncTime() {
   seek.value = t;
   seek.style.setProperty('--pct', (100 * t / duration) + '%');
   byId('elapsed').textContent = stamp(t);
-  seek.setAttribute('aria-valuetext', stamp(t) + ' / 00:40');
+  seek.setAttribute('aria-valuetext', stamp(t) + ' / ' + stamp(duration));
   const index = times.reduce((at, start, i) => t >= start ? i : at, 0);
+  byId('scene-name').textContent = words.points[index];
   buttons.forEach((btn, i) => {
     if (i === index) btn.setAttribute('aria-current', 'step');
     else btn.removeAttribute('aria-current');
@@ -125,12 +179,13 @@ function syncVolume() {
 }
 
 const tracks = Array.from(video.querySelectorAll('track'));
+for (const track of tracks) track.src = './media/' + stem + '.' + track.srclang + '.vtt';
 function drawCaption() {
   const text = byId('caption');
   const chosen = tracks.find(el => el.srclang === cc.value);
   const cues = Array.from(chosen?.track.activeCues || []);
   text.textContent = cues.map(cue => cue.text).join('\n');
-  text.hidden = !text.textContent || !cover.hidden || pending !== null || video.ended;
+  text.hidden = !!guide.step || !text.textContent || !cover.hidden || pending !== null || video.ended;
   text.lang = cc.value === 'zh' ? 'zh-Hans' : 'en';
 }
 function setCaptions() {
@@ -148,6 +203,10 @@ function translate() {
   words = editions[lang];
   const en = lang === 'en';
   document.documentElement.lang = en ? 'en' : 'zh-Hans';
+  const poster = './media/' + (studio ? 'studio.' + lang : 'poster') + '.webp';
+  video.poster = poster;
+  if (studio) cover.style.backgroundImage = 'url("' + poster + '")';
+  byId('reels').setAttribute('aria-label', words.films);
   document.title = words.title + ' · Novel Studio';
   for (const el of document.querySelectorAll('[data-i]')) el.textContent = words[el.dataset.i];
   for (const btn of document.querySelectorAll('[data-lang]')) btn.setAttribute('aria-pressed', String(btn.dataset.lang === lang));
@@ -155,10 +214,10 @@ function translate() {
   em.textContent = words.question[1];
   byId('question').replaceChildren(words.question[0], em);
   byId('home').href = project + (en ? '/blob/main/README.en.md' : '#readme');
-  byId('sample').href = project + '/releases/download/3.5.1/sample-book' + (en ? '-en' : '') + '.zip';
-  byId('transcript').href = project + '/blob/main/docs/film' + (en ? '.en' : '') + '.md';
+  byId('sample').href = project + '/releases/download/3.6.0/sample-book' + (en ? '-en' : '') + '.zip';
+  byId('transcript').href = project + '/blob/main/docs/film' + (en ? '.en' : '') + '.md#' + film;
   byId('download').href = file();
-  byId('download').download = 'Tideglass.' + lang + '.mp4';
+  byId('download').download = (studio ? 'Novel-Studio.' : 'Tideglass.') + lang + '.mp4';
   byId('share-label').textContent = words.share;
   byId('copy-url').hidden = true;
   buttons.forEach((b,i) => { b.firstChild.textContent = words.points[i]; });
@@ -167,6 +226,9 @@ function translate() {
   setName(seek, words.progress);
   setName(level, words.volume);
   setName(cc, words.captions);
+  setName(rate, words.speed);
+  guide.draw();
+  refreshLinks();
   icon('expand', document.fullscreenElement ? 'shrink' : 'full');
   syncVolume();
   syncPlay();
@@ -174,6 +236,7 @@ function translate() {
   setCaptions();
 }
 async function playFilm() {
+  guide.close();
   const id = changeId;
   message();
   try { await video.play(); }
@@ -190,7 +253,8 @@ function toggle() {
     playFilm();
   }
 }
-function jump(time, play = false) {
+function jump(time, play = false, study = false) {
+  if (!study) guide.close();
   const t = clamp(time);
   if (video.readyState) {
     video.currentTime = t;
@@ -224,7 +288,13 @@ function changeEdition(next) {
 }
 
 for (const btn of document.querySelectorAll('[data-lang]')) btn.addEventListener('click', () => changeEdition(btn.dataset.lang));
+function syncSpeed() {
+  video.defaultPlaybackRate = video.playbackRate = Number(rate.value);
+  byId('rate').textContent = rate.value + '×';
+}
+rate.addEventListener('change', syncSpeed);
 video.addEventListener('loadedmetadata', () => {
+  syncSpeed();
   if (pending !== null) {
     const target = pending;
     pending = null;
@@ -297,6 +367,13 @@ byId('share').addEventListener('click', async () => {
 document.addEventListener('keydown', e => {
   if (e.altKey || e.metaKey || e.ctrlKey || e.isComposing) return;
   const key = e.key.toLowerCase();
+  if (guide.step && !e.target.closest('select,input,textarea')) {
+    if (key === 'escape') { guide.close(); e.preventDefault(); return; }
+    if (key === 'arrowleft' || key === 'arrowright') {
+      guide.move(key === 'arrowleft' ? -1 : 1);
+      e.preventDefault(); return;
+    }
+  }
   if (e.target === seek && ['arrowleft','arrowright'].includes(key)) {
     e.preventDefault();
     jump(now() + (key === 'arrowleft' ? -1 : 1));
@@ -315,10 +392,12 @@ document.addEventListener('keydown', e => {
 });
 
 cc.value = ['zh','en'].includes(query.get('cc')) ? query.get('cc') : 'off';
-if (lang === 'en') video.src = file();
+if (studio || lang === 'en') video.src = file();
 translate();
 const start = clamp(query.get('t'));
-if (start > 0 && start < duration) jump(start);
+const page = Number(query.get('step'));
+if (Number.isInteger(page) && page >= 1 && page <= window.studioGuides[film].length) guide.show(page - 1);
+else if (start > 0 && start < duration) jump(start);
 video.controls = false;
 document.documentElement.classList.add('ready');
 })();
