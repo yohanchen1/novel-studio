@@ -22,7 +22,7 @@ async function render() {
   try {
     const page=await browser.newPage({offline:true,viewport:{width:1920,height:1080}});
     await page.setContent('<canvas width="1920" height="1080"></canvas>');
-    for(const file of ['coast.js','sequence.js']) await page.addScriptTag({path:path.join(__dirname,file)});
+    for(const file of ['coast.js','art.js','sequence.js']) await page.addScriptTag({path:path.join(__dirname,file)});
     const targets=JSON.parse(fs.readFileSync(path.join(dir,'targets.json'),'utf8'));
     const images={};
     for(const key of Object.keys(targets)) images[key]='data:image/png;base64,'+fs.readFileSync(path.join(dir,key+'.png')).toString('base64');

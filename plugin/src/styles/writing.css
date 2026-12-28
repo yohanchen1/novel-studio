@@ -79,10 +79,22 @@ body.ns-immersive-mode .ns-writing-leaf ::selection { background:color-mix(in sr
 .ns-ni-toolbar .ns-divider { margin:0 7px; width:1px; height:17px; background:var(--ns-border); flex-shrink:0; }
 .ns-native-imm .ns-ni-name, .ns-native-imm .ns-ni-stats { display:flex; align-items:center; min-width:0; gap:10px; color:var(--ns-muted); font-size:12px; }
 .ns-native-imm .ns-ni-name { font-size:14px; margin:0 16px 0 6px; }
-.ns-ni-name .ns-ni-project { font:600 16px/1.6 var(--ns-title); color:var(--ns-text); white-space:nowrap; max-width:20vw; overflow:hidden; text-overflow:ellipsis; }
-.ns-ni-name .ns-ni-title { text-overflow:ellipsis; overflow:hidden; white-space:nowrap; color:var(--ns-dim); }
-.ns-native-imm .ns-ni-stats { margin-right:12px; white-space:nowrap; min-width:max-content; gap:6px; }
-.ns-native-imm .ns-ni-stats svg { width:14px; height:14px; color:var(--ns-accent); margin-left:10px; }
+.ns-ni-name .ns-ni-project { font:500 14px/1.5 var(--ns-font); color:var(--ns-dim); white-space:nowrap; max-width:20vw; overflow:hidden; text-overflow:ellipsis; }
+.ns-ni-name .ns-ni-title { font-weight:500; text-overflow:ellipsis; overflow:hidden; white-space:nowrap; color:var(--ns-text); }
+.ns-ni-name .ns-icon svg { width:13px; height:13px; }
+.ns-ni-top .ns-ni-name { gap:8px; }
+.ns-native-imm .ns-ni-top .ns-rail-toggle-left { margin-right:4px; }
+.ns-native-imm .ns-ni-top .ns-rail-toggle-right { margin-left:4px; }
+.ns-native-imm .ns-ni-top button.ns-tool { border-radius:5px; }
+.ns-native-imm .ns-ni-toolbar .ns-tool { border-radius:5px; height:30px; }
+.ns-native-imm .ns-ni-top .ns-icon svg,.ns-native-imm .ns-ni-toolbar .ns-icon svg { stroke-width:1.65; }
+.ns-native-imm .ns-ni-top .ns-assistant-trigger { color:var(--ns-accent); }
+@media (max-width:940px) {
+  .ns-native-imm .ns-ni-top .ns-ni-name .ns-ni-project { max-width:15vw; }
+  .ns-native-imm .ns-ni-top .ns-ni-name { margin-right:4px; }
+}
+.ns-native-imm .ns-ni-stats { margin-right:8px; color:var(--ns-dim); white-space:nowrap; min-width:max-content; gap:6px; }
+.ns-native-imm .ns-ni-stats svg { width:14px; height:14px; color:var(--ns-accent); margin-left:6px; }
 .ns-native-imm .ns-ni-top .is-on { color:var(--ns-accent); background:var(--ns-tint); }
 .ns-native-imm.is-focus:not(.has-menu) .ns-ni-top:not(:hover):not(:focus-within) { opacity:0; }
 .ns-native-imm.is-focus .ns-fab:not(:hover):not(:focus) { opacity:.28; }

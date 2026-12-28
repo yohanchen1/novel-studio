@@ -116,6 +116,11 @@ module.exports = class NovelStudioPlugin extends Plugin {
     this.addRibbonIcon('library-big', tr('Novel Studio · 创作空间'), act(() => this.activateView('main')));
     this.addCommand({ id: 'open-workspace', name: tr('打开 Novel Studio 创作空间'), callback: act(() => this.activateView('main')) });
     this.addCommand({ id: 'open-sidebar', name: tr('打开作品侧栏'), callback: act(() => this.activateView('left')) });
+    this.addCommand({id:'open-assistant',name:tr('呼出写作助手'),callback:act(async()=>{
+      const v=this.getStudioView() || await this.activateView('left');
+      await v.ready;
+      if (!v.closed) v.assistant.open(false);
+    })});
     this.addCommand({ id: 'resume-writing', name: tr('继续上次写作'), callback: act(async () => {
       const v = await this.activateView('main'); await v.ready;
       if (!v.writer.active && v.featured()) await v.openWorkbench(v.featured().id, true);

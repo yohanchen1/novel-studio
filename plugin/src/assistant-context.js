@@ -1,7 +1,7 @@
 'use strict';
 const { tr, componentLabel } = require('./i18n');
 const { div, button, span, act } = require('./ui');
-const { chapterName, nameOf, clamp } = require('./core');
+const { chapterName, nameOf } = require('./core');
 const { validateFile, editorMatches } = require('./edits');
 const { targetAt, editorTarget, chapterTarget, quoteTarget, widgetTarget, targetSource } = require('./targets');
 const { definitions } = require('./layout');
@@ -18,7 +18,22 @@ function currentContext(a, t=a.target) {
     target:t,line:t?.from?.line!=null ? t.from.line+1 : null,selection:t?.text || '',
     refs:a.refs.slice(),readOnly:a.readOnly,carry:a.carry};
 }
+function wantsArrangement(ctx, request) {
+  if (ctx.screen!=='immersive' || !ctx.project || ctx.target || ctx.readOnly || !request || request.trimStart().startsWith('/')) return false;
+  // Existing panels can be added to a lane without creating a new workbench component.
+  const text=request.replace(/\s+/g,' ').trim();
+  if (/\b(?:do not|don't|never|avoid|create|design|build|new)\b|(?:不要|不用|无需|别|禁止|新建|新增|设计|创建)/i.test(text)) return false;
+  const panel=/\b(?:panels?|chapters|chapter memory|story memory|references|writing assistant)\b/i;
+  const place=/\b(?:left|right|floating|sidebar|above|below)\b/i;
+  if (panel.test(text) && (/\b(?:arrange|rearrange|dock|float|stack)\b/i.test(text) ||
+    (place.test(text) && /\b(?:move|put|place|open|show|add)\b/i.test(text)))) return true;
+  const zh=text.replace(/\s+/g,'');
+  return /(?:章节目录|章节信息|章节记忆|全局记忆|作品相关|写作助手|面板|组件)/.test(zh) &&
+    (/(?:排列面板|组合面板|面板布局|停靠|悬浮)/.test(zh) ||
+      (/(?:[左右](?:侧|边|栏)|浮窗|上方|下方)/.test(zh) && /(?:放|摆|排|移|打开|显示|添加|挪|叠)/.test(zh)));
+}
 function wantsComponent(ctx, request) {
+  if (wantsArrangement(ctx,request)) return false;
   if (!ctx.project || ctx.target || ctx.readOnly || !request || request.trimStart().startsWith('/')) return false;
   if (/\b(?:do not|don't|never|avoid)\b/i.test(request)) return false;
   if (/\b(?:add|create|design|build)\b.{0,60}\b(?:component|card|widget|panel)\b/i.test(request)) {
@@ -30,7 +45,12 @@ function wantsComponent(ctx, request) {
   return /(?:设计|增加|新增|添加|创建|新建|生成|做[一两]?个|加[一两]?个|建[一两]?个)[^。！？；]{0,32}(?:组件|卡片|资料卡|笔记卡|工作台卡)/.test(text);
 }
 function quickActions(a) {
-  const {target:t,chapter,screen}=a.context();
+  const {target:t,chapter,screen,readOnly,refs}=a.context();
+  if (readOnly && (refs?.length || t)) return [
+    [tr('解读'),tr('结合引用的内容，解释它在此处的含义。'),true],
+    [tr('找依据'),tr('找出能支持或反驳这段话的原文，注明出处。'),true],
+    [tr('查矛盾'),tr('对照前文，区分已知事实、角色认知与尚未证实的推测。'),true],
+  ];
   if (t?.material) return [
     [t.mode==='insert'?tr('补充资料'):tr('整理设定'),tr('只在指定位置整理资料，保留专名、数字和未决事项，提交修改。')],
     [tr('对照正文'),tr('核对这份资料与正文的出入，给出原文出处。'),true],
@@ -64,7 +84,9 @@ function quickActions(a) {
     [t?.mode==='insert'?tr('在此续写'):tr('续写'),tr('沿用叙事视角和人物语气，')+(t?.mode==='insert'?tr('在光标处插入一段后文。'):tr('在本章末尾续写一段，提交提案。'))],
     [tr('查矛盾'),tr('按本章时间点核对人物状态、关系与认知，逐条列出原文依据。'),true],
     [tr('梳理本章'),tr('概括本章事件、地点和人物动机，附原文证据。'),true],
-    ...(!t && screen==='immersive' ? [[tr('设计组件'),tr('为当前写作空间设计一个有用的组件。')]] : []),
+    ...(!t && screen==='immersive' ? [
+      [tr('排列面板'),tr('把章节目录和全局记忆依次放在左栏，作品相关放在右栏，保留我打开的笔记。')],
+      [tr('设计组件'),tr('为当前写作空间设计一个有用的组件。')]] : []),
   ];
   return [[tr('构思故事'),tr('帮我构思一个有张力的故事开场。'),true],[tr('人物设计'),tr('帮我设计人物的欲望、弱点和关系。'),true]];
 }
@@ -124,38 +146,73 @@ function tagPoint(a,node,label,fn) {
   node.dataset.nsPoint=label;
   a.points.set(node,fn);
 }
+function usePoint(a,target,options) {
+  if (options?.ask) {
+    if (a.busy || a.changing || a.pendingReply) throw Error(tr('请先停止或等待本轮结束'));
+    a.recall();
+    a.readOnly=true;
+    a.refs=a.refs.filter(item=>!item.transient);
+  }
+  return a.pin(target,!!options?.edit);
+}
 function pointWidget(a,box,w,content=box) {
-  const point=()=>{
+  const point=options=>{
     const field=content.querySelector('textarea.ns-note:not([hidden])');
-    return a.pin(widgetTarget(a.v.activeProject(),a.v.layout(),w.name,field?.selectionStart,field?.selectionEnd));
+    return usePoint(a,widgetTarget(a.v.activeProject(),a.v.layout(),w.name,field?.selectionStart,field?.selectionEnd),options);
   };
   tagPoint(a,box,'组件 · '+w.name,point);
   box.dataset.nsWidget=w.name;
   return point;
 }
 function pointDoc(a,node,d) {
-  const point=async()=>{
+  const point=async options=>{
     if (d.doc_type==='chapter') {
       const {before}=await targetSource(a.v,{kind:'chapter',path:d.rel_path,projectId:a.v.activeProjectId});
-      return a.pin(chapterTarget(a.v.activeProjectId,d,before));
+      return usePoint(a,chapterTarget(a.v.activeProjectId,d,before),options);
     }
     else {
       a.pendingReply = null;
       if (a.busy || a.changing) throw Error(tr('请等本轮结束，再引用资料'));
       a.recall();
       await addDoc(a,d);
-      a.open();
+      if (options?.ask || options?.edit) return a.ask();
+      a.open(false);
     }
   };
+  point.chapter=d.chapter_no;
   tagPoint(a,node,d.doc_type==='chapter'?tr('指定章节'):tr('引用资料'),point);
   if (d.doc_type==='chapter') node.dataset.nsPath=d.rel_path;
   return point;
 }
 function pointReading(a,node,d,value,line) {
-  tagPoint(a,node,tr('指定这段原文'),()=>a.pin(targetAt(a.v.activeProjectId,d,value,{line,ch:0},{line,ch:value.split(/\r?\n/)[line].length})));
+  const select=options=>{
+    const raw=value.split(/\r?\n/)[line];
+    let start=0,end=raw.length;
+    if (options?.range) {
+      const {range}=options;
+      const offset=raw.indexOf(node.textContent);
+      if (offset<0 || !node.contains(range.commonAncestorContainer)) throw Error(tr('位置已失效，请重新选择'));
+      const prefix=range.cloneRange();
+      prefix.selectNodeContents(node);
+      prefix.setEnd(range.startContainer,range.startOffset);
+      start=offset+prefix.toString().length;
+      end=start+range.toString().length;
+      if (raw.slice(start,end)!==range.toString()) throw Error(tr('位置已失效，请重新选择'));
+    }
+    return usePoint(a,targetAt(a.v.activeProjectId,d,value,{line,ch:start},{line,ch:end}),options);
+  };
+  select.chapter=d.chapter_no;
+  tagPoint(a,node,tr('指定这段原文'),select);
 }
 function pointMemory(a,node,row) {
-  const point=()=>{a.pendingReply=null;reference(a,memoryRef(row));a.open();};
+  const point=options=>{
+    if (options?.ask || options?.edit) return a.ask({...memoryRef(row),transient:true});
+    a.pendingReply=null;
+    if (a.busy || a.changing) throw Error(tr('请先停止或等待本轮结束'));
+    a.recall();
+    reference(a,memoryRef(row));a.open(false);
+  };
+  point.chapter=row.chapter;
   tagPoint(a,node,tr('引用这条记忆'),point);
   return point;
 }
@@ -238,16 +295,5 @@ async function locateTarget(a,t) {
     v.writer.editor.scrollIntoView({from:t.from,to:t.to},true);
   }
 }
-function selectionHint(a) {
-  const v=a.v,w=v.writer,ed=w.editor;
-  a.hint?.remove(); a.hint=null;
-  if (!ed?.cm || w.imm.reading || !ed.hasFocus() || !ed.somethingSelected() || a.cancelPoint || v.closed) return;
-  const coords=ed.cm.coordsAtPos(ed.cm.state.selection.main.head);
-  if (!coords || coords.top<52 || coords.top>v.doc.defaultView.innerHeight-12) return;
-  const b=a.hint=button(w.imm.root,tr('问助手'),'sparkles',()=>a.pin(editorTarget(v)),'ns-select-action');
-  b.onmousedown=e=>e.preventDefault(); b.title=tr('指定选区 · Alt + K');
-  b.style.top=(coords.top<104?coords.bottom+6:coords.top-39)+'px';
-  b.style.left=clamp(coords.left-20,6,v.doc.defaultView.innerWidth-106)+'px';
-}
-module.exports = { wantsComponent, currentContext, quickActions, reference, addDoc, memoryRef, referenceItems, memoryItems,
-  pointWidget, pointDoc, pointMemory, pointQuote, pointReading, beginPoint, locateTarget, selectionHint };
+module.exports = { wantsArrangement, wantsComponent, currentContext, quickActions, reference, addDoc, memoryRef, referenceItems, memoryItems,
+  pointWidget, pointDoc, pointMemory, pointQuote, pointReading, beginPoint, locateTarget };

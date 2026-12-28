@@ -69,6 +69,8 @@ module.exports = async function demo(page, base, english = false) {
   await page.setViewportSize({width:1340,height:910});
   await page.evaluate(require('./writing-fixture.cjs'));
   await page.evaluate(loadBook, {files:sampleFiles(root, title), title});
+  if (process.argv.includes('--arrangement')) return require('./tour-chat.cjs').captureArrangement(page,dir,english);
+  if (process.argv.includes('--tour')) return require('./tour.cjs')(page,dir,english);
   const memory = page.locator('[data-panel-id="globalMemory:"]');
   const library = page.locator('[data-panel-id="widget:作品相关"]');
   const cutoff = memory.locator('select').first();

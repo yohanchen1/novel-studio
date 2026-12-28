@@ -64,10 +64,12 @@ test('CLI routes every declared tool, preserves versions and refuses ambiguous d
     'component-add --name a --type notes','component-set --name a --version hash --text y','component-update --name a --new-name b',
     'component-toggle --name x --value true','component-collapse --name x --value false',
     'component-move --name x --x 0 --y 2','component-resize --name x --width 220 --height 180',
-    'component-remove --name x','open --rel f','immersive enter','immersive exit',
+    'component-remove --name x','open --rel f','immersive enter','immersive exit','space-arrange --left chapters --right globalMemory,widget:作品相关',
   ];
   const calls=samples.map(line=>command((line+id).split(' ')));
   assert.deepEqual(new Set(calls.map(c=>c.name)),new Set(tools.map(x=>x.name)));
+  assert.deepEqual(calls.at(-1).args.right,['globalMemory','widget:作品相关']);
+  assert.deepEqual(command(['space-arrange','--project','p','--float','["widget:Cities, North"]']).args.float,['widget:Cities, North']);
   assert.equal(calls[8].args.replace,'');
   assert.equal(calls[8].args.version,'hash');
   assert.equal(calls[8].args.line,3);
@@ -167,6 +169,17 @@ test('turning a note into a library preserves all other layout data, supports ta
   await v.review.undo(upgrade.revision);
   assert.deepEqual(v.layout(),before);
   assert.equal(disk(),text);
+});
+
+test('layout-only requests see panel ids without book paths, chapter titles or note bodies', async t=>{
+  const {v,turn}=env(t);
+  turn.arranging=true;
+  v.writer.space={state:{items:[{kind:'note',key:'Folder/Private.md',lane:'left'}]},
+    quickRows:[{kind:'note',key:'Folder/Private.md'},{kind:'chapters',title:'Chapters'}]};
+  const result=await run(v,'studio_get_state',{});
+  assert.deepEqual(Object.keys(result).sort(),['loading','pending','projectId','screen','writingSpace']);
+  assert.deepEqual(result.writingSpace,{panels:[],noteCount:1,available:[{id:'chapters',title:'Chapters'}]});
+  await assert.rejects(run(v,'studio_chapter_read',{chapter_no:1}),/仅允许/);
 });
 
 test('design requests may only add one reviewed widget, and cannot switch screens', async t=>{

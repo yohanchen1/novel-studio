@@ -6,8 +6,8 @@ const { bodyText } = require('./core');
 const { displayMarkdown } = require('./safe-markdown');
 const { NoteDocument } = require('./note-document');
 const { targetAt, textPosition } = require('./targets');
-const { pointDoc, reference } = require('./assistant-context');
-const { digest } = require('./edits');
+const { pointDoc } = require('./assistant-context');
+const { excerpt } = require('./assistant-invoke');
 
 class WritingNote {
   constructor(space,item,body) {
@@ -167,7 +167,7 @@ class WritingNote {
     });
     if (this.pending) this.reveal(this.pending);
   }
-  point() {
+  point(edit=false) {
     this.doc.assertCurrent();
     const d=this.v.editorDocument(this.doc.file);
     const value=this.field?.value ?? this.doc.text;
@@ -188,15 +188,11 @@ class WritingNote {
       if (!text.trim()) throw Error(tr('请选择要引用的文字。本书以外的笔记只支持引用选区。'));
       const a=this.v.assistant;
       if (a.busy || a.changing) throw Error(tr('请等本轮结束，再引用选区'));
-      a.recall();
-      reference(a,{key:'excerpt:'+digest(text),label:tr('笔记摘录'),text});
-      a.pendingReply=null;
-      a.open();
-      return;
+      return a.ask(excerpt(text,tr('笔记摘录')));
     }
     if (this.doc.draft) throw Error(tr('请先保存笔记，再指定选区'));
     return this.v.assistant.pin(targetAt(this.v.activeProjectId,d,value,
-      textPosition(value,start),textPosition(value,end)));
+      textPosition(value,start),textPosition(value,end)),edit);
   }
   async save() {
     if (this.saving || !this.field) return;

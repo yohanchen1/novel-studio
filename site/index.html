@@ -3,15 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>潮汐温室 · Tideglass — Novel Studio</title>
-  <meta name="description" content="一把木槌，两章线索。用 40 秒看 Novel Studio 如何把前文、记忆与设定放在手边。Follow a clue across two chapters in this short film for Novel Studio.">
+  <title>Novel Studio · 写作工作台与故事记忆</title>
+  <meta name="description" content="在 Obsidian 中拖动写作面板，查阅故事记忆，选中一句交给 AI。Two short films about building your own workspace in Obsidian.">
   <meta name="theme-color" content="#081922">
-  <meta property="og:title" content="潮汐温室 · Tideglass — Novel Studio">
-  <meta property="og:image" content="https://yohanchen1.github.io/novel-studio/media/poster.webp">
-  <meta property="og:description" content="谁敲了三下？ Who knocked three times? A 40-second film about writing in Obsidian.">
+  <meta property="og:title" content="Novel Studio · 写作工作台与故事记忆">
+  <meta property="og:image" content="https://yohanchen1.github.io/novel-studio/media/studio.en.webp">
+  <meta property="og:description" content="你的故事，你的工作台。Arrange your panels. Ask AI right where you write.">
   <meta name="referrer" content="no-referrer">
   <link rel="icon" href="./mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./player.css">
+  <script src="./guide.js" defer></script>
   <script src="./player.js" defer></script>
 </head>
 <body>
@@ -27,12 +28,19 @@
     <symbol id="i-save" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
     <symbol id="i-text" viewBox="0 0 24 24"><path d="M4 3h16v18H4zM8 8h8m-8 4h8m-8 4h4"/></symbol>
     <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></symbol>
+    <symbol id="i-detail" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7.5"/><path d="m16 16 5 5M7 10h6M10 7v6"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
     <symbol id="i-link" viewBox="0 0 24 24"><path d="m9 15 6-6M8 10 5 13a4.3 4.3 0 1 0 6 6l3-3m-4-8 3-3a4.3 4.3 0 1 1 6 6l-3 3"/></symbol>
   </svg>
   <header class="bar bounds">
     <a class="brand" href="https://github.com/yohanchen1/novel-studio" id="home" aria-label="Novel Studio">
       <img src="./mark.svg" width="37" height="33" alt=""><span>Novel <i>Studio</i></span>
     </a>
+    <nav class="reels enhanced" id="reels" aria-label="选择短片">
+      <a href="?film=studio" data-film="studio"><small>01</small><span data-i="studio">工作台与 AI</span></a>
+      <a href="?film=story" data-film="story"><small>02</small><span data-i="story">长期记忆</span></a>
+    </nav>
     <nav>
       <div class="languages enhanced" role="group" aria-label="Language">
         <button type="button" lang="zh-Hans" data-lang="zh" aria-pressed="true">中文</button>
@@ -61,16 +69,22 @@
         <div class="deck enhanced">
           <div class="rail">
             <div class="lines" id="lines"></div>
-            <input type="range" id="seek" min="0" max="40" step="0.01" value="0" aria-label="进度">
+            <input type="range" id="seek" min="0" max="48" step="0.01" value="0" aria-label="进度">
             <output id="hover-time" for="seek" hidden></output>
           </div>
           <div class="controls">
             <button id="play" type="button"><svg aria-hidden="true"><use href="#i-play"/></svg></button>
-            <span class="clock"><time id="elapsed">00:00</time><span>/</span>00:40</span>
+            <span class="clock"><time id="elapsed">00:00</time><span>/</span><span class="duration">00:40</span></span>
             <div class="sound">
               <button type="button" id="mute"><svg aria-hidden="true"><use href="#i-volume"/></svg></button>
               <input id="level" type="range" min="0" max="1" value="1" step=".05" aria-label="音量">
             </div>
+            <label class="speed"><span id="rate">1×</span>
+              <select id="speed" aria-label="播放速度">
+                <option value="0.5">0.5×</option><option value="0.75">0.75×</option>
+                <option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option>
+              </select>
+            </label>
             <label class="subtitles">
               <svg aria-hidden="true"><use href="#i-cc"/></svg><span id="cc-label">字幕</span>
               <select id="cc" aria-label="字幕"><option value="off" data-i="off">关闭字幕</option><option value="zh" lang="zh-Hans">简体中文</option><option value="en" lang="en">English</option></select>
@@ -79,21 +93,35 @@
           </div>
         </div>
       </div>
+      <section class="reader enhanced" id="reader">
+        <div class="reader-bar">
+          <button id="inspect" type="button" aria-expanded="false" aria-controls="instruction">
+            <svg aria-hidden="true"><use href="#i-detail"/></svg><span id="study">分步细看</span>
+          </button>
+          <span class="now" id="scene-name"></span>
+          <div class="steppers" id="steppers" hidden>
+            <button id="previous" type="button"><svg aria-hidden="true"><use href="#i-back"/></svg></button>
+            <output id="page"></output>
+            <button id="next" type="button"><svg aria-hidden="true"><use href="#i-next"/></svg></button>
+          </div>
+        </div>
+        <p id="instruction" hidden aria-live="polite"></p>
+      </section>
       <nav class="utilities" id="extras">
         <a id="transcript" href="https://github.com/yohanchen1/novel-studio/blob/main/docs/film.md"><svg aria-hidden="true"><use href="#i-text"/></svg><span data-i="script">分镜与字幕</span></a>
         <a id="download" href="./media/demo.mp4" download="Tideglass.zh.mp4"><svg aria-hidden="true"><use href="#i-save"/></svg><span data-i="download">下载 MP4</span></a>
         <button id="share" type="button" class="enhanced"><svg aria-hidden="true"><use href="#i-link"/></svg><span id="share-label" aria-live="polite">复制此刻链接</span></button>
       </nav>
       <input id="copy-url" type="text" readonly aria-label="Link" hidden>
-      <noscript><p><a href="./media/demo.en.mp4">English MP4</a> · <a href="./media/demo.en.vtt">English subtitles</a></p></noscript>
+      <noscript><p><a href="./media/studio.mp4">工作台与 AI</a> · <a href="./media/studio.en.mp4">Workspace &amp; AI</a> · <a href="./media/demo.en.mp4">English MP4</a> · <a href="./media/demo.en.vtt">English subtitles</a></p></noscript>
     </section>
     <aside>
-      <div class="edition"><span data-i="feature">写作短片</span><span class="dash"></span> 00:40</div>
+      <div class="edition"><span data-i="feature">写作短片</span><span class="dash"></span><span class="duration">00:40</span></div>
       <h1 data-i="title">潮汐温室</h1>
       <p class="intro" data-i="intro">岑露以为有人在敲木桩。翻回第一章，她究竟听见了什么？</p>
       <nav id="scenes" class="enhanced" aria-label="分镜"></nav>
       <div class="actions">
-        <a class="sample" id="sample" href="https://github.com/yohanchen1/novel-studio/releases/download/3.5.1/sample-book.zip"><svg aria-hidden="true"><use href="#i-book"/></svg><span data-i="sample">下载样书</span></a>
+        <a class="sample" id="sample" href="https://github.com/yohanchen1/novel-studio/releases/download/3.6.0/sample-book.zip"><svg aria-hidden="true"><use href="#i-book"/></svg><span data-i="sample">下载样书</span></a>
         <a id="plugin" href="https://github.com/yohanchen1/novel-studio/releases/latest"><span data-i="plugin">获取插件</span><svg aria-hidden="true"><use href="#i-out"/></svg></a>
       </div>
     </aside>

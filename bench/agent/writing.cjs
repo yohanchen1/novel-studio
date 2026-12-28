@@ -35,6 +35,7 @@ module.exports = async function checkWriting(page,base,preview) {
     assert.equal(await app.locator('.ns-ni-right .ns-flow-card').nth(1).getAttribute('data-panel-id'),'globalMemory:');
     await memory.getByText('站台散场').waitFor();
     await shot('default');
+    await require('./interaction.cjs')(page);
     const time=memory.getByLabel('全局记忆时间点');
     const category=memory.getByLabel('全局记忆类型');
     const query=memory.getByLabel('搜索全局记忆');
@@ -224,7 +225,28 @@ module.exports = async function checkWriting(page,base,preview) {
       });
       console.log('Writing',width,bounds);
       assert.ok(bounds.editor>=Math.min(width,432) && bounds.side>=210 && bounds.right<=width+1 && bounds.overflow<=1);
-      if (width===390) await shot('mobile');
+      const header=await app.locator('.ns-ni-top').evaluate(el=>{
+        const title=el.querySelector('.ns-ni-title');
+        return {overflow:el.scrollWidth-el.clientWidth,width:title.clientWidth,height:title.clientHeight};
+      });
+      assert.ok(header.overflow<=1 && header.width>=55 && header.height>0,JSON.stringify(header));
+      if (width===390) {
+        await shot('mobile');
+        const more=app.getByLabel('更多写作操作',{exact:true});
+        await more.click();
+        const menu=app.locator('.ns-writing-actions');
+        await menu.getByText('字体与排版',{exact:true}).click();
+        await app.locator('.ns-flyout .ns-slider').first().waitFor();
+        await page.keyboard.press('Escape');
+        await more.click();
+        await menu.getByText('我的布局',{exact:true}).click();
+        await app.locator('.ns-layout-menu').waitFor();
+        await page.keyboard.press('Escape');
+        await more.click();
+        await shot('mobile-menu');
+        await page.keyboard.press('Escape');
+        assert.equal(await more.getAttribute('aria-expanded'),'false');
+      }
       if (width===320) {
         await choose();
         assert.ok(await picker.evaluate(el=>el.scrollWidth<=el.clientWidth+1));

@@ -16,7 +16,7 @@ body {
 button, select, input { font: inherit; color: inherit; margin: 0; cursor: pointer; border: 0; padding: 0; background: none }
 button, a, label { -webkit-tap-highlight-color: transparent; touch-action: manipulation }
 a { color: inherit; text-decoration: none }
-:focus-visible, .subtitles:focus-within { outline: 2px solid var(--gold); outline-offset: 3px; border-radius: 3px }
+:focus-visible, .subtitles:focus-within, .speed:focus-within { outline: 2px solid var(--gold); outline-offset: 3px; border-radius: 3px }
 button, a, .subtitles { display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: color .2s, background-color .2s }
 :is(a, button, .subtitles):hover { color: var(--gold) }
 svg:not(.symbols, .tide) { flex: none; width: 1.25em; height: 1.25em; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
@@ -36,19 +36,19 @@ html.ready .enhanced:not([hidden]) { display: flex !important }
 .languages [aria-pressed="true"] { background: #1f4146; color: #c7f4e5 }
 .languages button:hover { color: var(--gold) }
 main { display: grid; grid-template-columns: minmax(0, 2.85fr) minmax(277px, 1fr); gap: clamp(32px,4.4vw,80px);
-  align-items: start; margin-block: auto; padding-block: clamp(36px,6vh,82px) }
+  align-items: start; margin-block: auto; padding-block: clamp(29px,4.6vh,70px) }
 .cinema { min-width: 0 }
-.projector { background: #05121b; box-shadow: 0 24px 58px -19px #0009, 0 0 0 1px var(--edge); border-radius: 9px; overflow: hidden; position: relative }
-.stage { position: relative; display: grid; aspect-ratio: 16/9; container-type: inline-size; background: #061720 }
-video { width: 100%; height: 100%; position: absolute; object-fit: contain; inset: 0; cursor: pointer }
+.projector { scroll-margin-top: 10px; background: #05121b; box-shadow: 0 24px 58px -19px #0009, 0 0 0 1px var(--edge); border-radius: 9px; overflow: hidden; position: relative }
+.stage { overflow: hidden; position: relative; display: grid; aspect-ratio: 16/9; container-type: inline-size; background: #061720 }
+video { transform-origin: 0 0; width: 100%; height: 100%; position: absolute; object-fit: contain; inset: 0; cursor: pointer }
 video::-webkit-media-text-track-display { font-size: .87em }
 .cover { position: absolute; inset: 0; align-items: flex-start; flex-direction: column; padding-left: 7.5%; text-align: left;
   background: linear-gradient(90deg,#03141f5c,transparent 63%), url("./media/poster.webp") center/cover;
   gap: 0; color: var(--ink); font-size: clamp(13px,1.9cqw,21px); cursor: pointer }
-.cover::after { content: ""; position: absolute; left: 52.6%; top: 78.5%; border: 1px solid #fbdb9f; opacity: 0;
+html:not([data-film=studio]) .cover::after { content: ""; position: absolute; left: 52.6%; top: 78.5%; border: 1px solid #fbdb9f; opacity: 0;
   width: 17cqw; height: 3cqw; border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none }
 @media(prefers-reduced-motion: no-preference) {
-  .cover::after { animation: wake 5.8s ease-out infinite }
+  html:not([data-film=studio]) .cover::after { animation: wake 5.8s ease-out infinite }
   @keyframes wake {
     0%, 26%, 52% { transform: translate(-50%, -50%) scale(.13); opacity: 0 }
     3%, 29%, 55% { opacity: .55 }
@@ -84,6 +84,7 @@ input[type=range]::-moz-range-thumb { width: 12px; height: 12px; background: var
 .controls button, .subtitles { height: 39px; min-width: 32px }
 .clock { display: flex; gap: .55em; color: var(--sub); font: 13px/1.2 ui-monospace, Consolas, monospace; font-variant-numeric: tabular-nums }
 .clock time { color: white }
+.clock .duration { color: var(--sub) }
 .clock span { color: #72969b }
 .sound { gap: 7px; margin-left: auto }
 #level { width: 70px; --pct: 100% }
@@ -99,7 +100,7 @@ select option { background: var(--sky); color: var(--ink) }
 .projector:fullscreen { display: flex; padding-bottom: 64px; flex-direction: column; justify-content: center; background: black; border-radius: 0 }
 .projector:fullscreen .stage { width: min(100vw, (100vh - 64px) * 16 / 9); align-self: center }
 .projector:fullscreen .deck { position: absolute; bottom: 0; left: 0; right: 0; background: #061720 }
-.utilities { padding-top: 19px; gap: clamp(15px,2vw,34px); color: var(--sub); font-size: 14px }
+.utilities { padding-top: 9px; gap: clamp(15px,2vw,34px); color: var(--sub); font-size: 14px }
 .utilities :is(a,button) { height: 36px }
 .utilities button { margin-left: auto }
 #copy-url { font-size: 13px; width: 100%; padding: 8px; background: var(--sky); color: var(--mint) }
@@ -127,6 +128,34 @@ footer { color: #94aeb4; font-size: 13px; padding-block: 22px 30px; border-top: 
 footer span + span { font: 16px/1.1 var(--serif); letter-spacing: .01em }
 footer i { font-family: Georgia, serif; color: var(--gold) }
 .tide { position: absolute; inset: auto 0 0; width: 100%; height: clamp(90px,16vh,185px); color: #8bc4b619; pointer-events: none }
+/* The two screenings share one set of playback controls. */
+.reels { position: absolute; inset: 0 auto 0 50%; transform: translateX(-50%); white-space: nowrap }
+.reels a { position: relative; height: 100%; color: var(--sub); letter-spacing: .02em; font-weight: 500 }
+.reels small { font: 11px/1.4 ui-monospace, Consolas, monospace; color: #a0bfbb; letter-spacing: .06em }
+.reels a[aria-current] { color: var(--ink) }
+.reels a[aria-current] small { color: var(--gold) }
+.reels a[aria-current]::after { content:''; position: absolute; bottom: -1px; left: 0; right: 0; height: 2px; background: var(--gold) }
+html[data-film=studio] .cover { background-position: center; background-size: cover }
+html[data-film=studio] .cover :is(.eyebrow,.question) { display: none }
+html[data-film=studio] .watch { position: absolute; left: 5.75%; bottom: 7.2%; margin: 0; gap: 1.35cqw; font-size: max(12px,1.86cqw) }
+html[data-film=studio] .gold { width: max(25px,4.45cqw) }
+html[data-film=studio] h1 { font-size: clamp(40px,3.55vw,59px); letter-spacing: .015em }
+html[data-film=studio]:lang(en) h1 { font-size: clamp(52px,4.9vw,74px); letter-spacing: -.037em }
+.speed { position: relative; display: grid; place-items: center; height: 39px; font: 13px/1.1 ui-monospace, Consolas, monospace; min-width: 34px; cursor: pointer }
+.speed:hover { color: var(--gold) }
+.reader { flex-direction: column; border-bottom: 1px solid var(--line); padding-block: 9px }
+.reader-bar,.steppers { display: flex; align-items: center; gap: 15px }
+.reader-bar { min-width: 0; font-size: 14px }
+.reader-bar button { min-height: 35px }
+#inspect { flex-shrink: 0; color: var(--mint); font-weight: 550 }
+#inspect[aria-expanded=true], #inspect:hover { color: var(--gold) }
+.now { display: inline-block; border-left: 1px solid var(--edge); padding-left: 15px; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; color: var(--sub) }
+.steppers { margin-left: auto; gap: 9px }
+.steppers button { width: 35px; border-radius: 50%; border: 1px solid var(--edge) }
+.steppers button:disabled { opacity: .3; cursor: default; color: inherit }
+.steppers output { min-width: 4.8em; text-align: center; color: var(--gold); font: 13px/1 ui-monospace, Consolas, monospace }
+#instruction { margin: 3px 0 6px; font: 16px/1.75 var(--serif); color: var(--ink); text-wrap: pretty }
+:lang(en) #instruction { font-size: 18px; line-height: 1.5 }
 @media(max-width:1160px) {
   .bounds { width: 92% }
   main { gap: 32px; grid-template-columns: minmax(0,2.6fr) minmax(256px,1fr) }
@@ -139,6 +168,11 @@ footer i { font-family: Georgia, serif; color: var(--gold) }
   .actions .sample { padding-inline: 1em }
   .utilities { font-size: 13px }
   .controls { gap: 10px }
+}
+@media(max-width:970px) {
+  .bar nav { gap: 17px }
+  .bar .reels { gap: 18px; font-size: 13px }
+  .brand { font-size: 28px; gap: 9px }
 }
 @media(max-width:890px) {
   .bounds { max-width: 735px }
@@ -153,8 +187,26 @@ footer i { font-family: Georgia, serif; color: var(--gold) }
   :lang(en) h1 { font-size: 49px }
   .eyebrow { font-size: max(11px,1.6cqw) }
 }
+@media(max-width:820px) {
+  html.ready .bar { height: auto; display: grid; grid-template-columns: 1fr auto; grid-template-rows: 63px 42px }
+  .bar .brand { justify-self: start }
+  .bar .reels { grid-area: 2 / 1 / 3 / 3; position: static; transform: none; justify-content: center; align-self: stretch; gap: clamp(22px,8vw,53px); font-size: 14px }
+  .bar .reels a { gap: 6px }
+  html[data-film=studio] h1 { font-size: 36px }
+  html[data-film=studio]:lang(en) h1 { font-size: 45px }
+  .reader { padding-block: 8px }
+}
 @media(max-width:640px) {
   .bar { height: 67px }
+  .reader-bar { gap: 10px; font-size: 13px }
+  .now { padding-left: 11px }
+  .steppers { gap: 5px }
+  #instruction { font-size: 15px }
+  :lang(en) #instruction { font-size: 17px }
+  .speed { min-width: 28px; font-size: 12px }
+  html[data-film=studio] .watch { bottom: 5.4%; gap: 2.2cqw }
+  html[data-film=studio] .gold { box-shadow: 0 0 0 3px #f2c67d15 }
+  .subtitle { font-size: clamp(12px,3.4cqw,15px) }
   .brand { gap: 9px; font-size: 25px }
   .brand img { width: 28px }
   .bar nav { gap: 12px; font-size: 13px }
@@ -183,6 +235,15 @@ footer i { font-family: Georgia, serif; color: var(--gold) }
 }
 @media(max-width:380px) {
   .brand { font-size: 22px }
+  .bar .reels { font-size: 12px; gap: 20px }
+  .controls { gap: 3px }
+  .clock { gap: .32em }
+  .controls button,.subtitles { min-width: 27px }
+  .reader-bar { gap: 5px }
+  .steppers button { width: 30px; min-height: 30px }
+  .steppers output { font-size: 12px }
+  html[data-film=studio] .watch { bottom: 5.2% }
+  html[data-film=studio] .gold { width: 21px }
   .utilities svg { display: none }
   .utilities { font-size: 11px }
 }

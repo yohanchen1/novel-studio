@@ -100,7 +100,7 @@ function dialog(app, title, build, cls = '') {
     modal.onClose = () => resolve(answer);
     modal.onOpen = () => {
       modal.modalEl.classList.add('ns-dialog', 'ns-surface');
-      if (cls) modal.modalEl.classList.add(cls);
+      if (cls) modal.modalEl.classList.add(...cls.trim().split(/\s+/));
       modal.setTitle(title);
       const finish = result => { answer = result; modal.close(); };
       try { build(modal.contentEl, finish, modal); }
@@ -128,7 +128,9 @@ function confirmAction(app, title, text, label) {
   });
 }
 
-function drag(handle, start, move, end) {
+// Pointer capture may end on blur, cancellation or DOM removal. Only pointerup commits
+// a reversible drag. Window capture lets Escape cancel before the writer handles it.
+function drag(handle, start, move, end, rollback) {
   handle.addEventListener('pointerdown', event => {
     if (event.button !== 0 || !event.isPrimary) return;
     const state = start(event);
@@ -136,6 +138,9 @@ function drag(handle, start, move, end) {
     const { pointerId, clientX, clientY } = event;
     event.preventDefault();
     handle.setPointerCapture(pointerId);
+    const win = handle.ownerDocument.defaultView;
+    const controller = new win.AbortController();
+    const options = { capture: true, signal: controller.signal };
     let moved = false;
     const update = e => {
       if (e.pointerId !== pointerId) return;
@@ -144,19 +149,33 @@ function drag(handle, start, move, end) {
       moved = true;
       move(state, x, y);
     };
-    const stop = e => {
-      if (e.pointerId !== pointerId) return;
-      handle.removeEventListener('pointermove', update);
-      handle.removeEventListener('lostpointercapture', stop);
+    const finish = (cancelled, e) => {
+      if (controller.signal.aborted || (e && e.pointerId !== pointerId)) return;
+      controller.abort();
+      if (handle.hasPointerCapture(pointerId)) handle.releasePointerCapture(pointerId);
       if (moved) {
+        // A title is both a drag handle and a toggle. Ignore its synthesized click.
         const suppress = click => { click.preventDefault(); click.stopImmediatePropagation(); };
         handle.addEventListener('click', suppress, { capture: true, once: true });
-        setTimeout(() => handle.removeEventListener('click', suppress, true), 50);
-        act(end)(state);
+        const restore = () => handle.removeEventListener('click', suppress, true);
+        if (cancelled) {
+          win.addEventListener('pointerup', () => win.setTimeout(restore, 0), { once:true });
+          win.addEventListener('pointerdown', restore, { capture:true, once:true });
+        } else win.setTimeout(restore, 0);
+        act(cancelled && rollback ? rollback : end)(state);
       }
     };
-    handle.addEventListener('pointermove', update);
-    handle.addEventListener('lostpointercapture', stop);
+    win.addEventListener('pointermove', update, options);
+    win.addEventListener('pointerup', e => finish(false, e), options);
+    win.addEventListener('pointercancel', e => finish(true, e), options);
+    win.addEventListener('blur', e => { if (e.target === win) finish(true); }, options);
+    handle.addEventListener('lostpointercapture', e => finish(true, e), options);
+    if (rollback) win.addEventListener('keydown', e => {
+      if (e.key !== 'Escape' || !moved) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      finish(true);
+    }, options);
   });
 }
 

@@ -261,6 +261,11 @@ class Writer {
   closeMenu() {
     const imm = this.imm;
     if (!imm) return;
+    if (imm.menu==='more') {
+      const trigger=imm.root.querySelector('.ns-writing-more');
+      trigger?.setAttribute('aria-expanded','false');
+      if (imm.root.querySelector('.ns-writing-actions')?.contains(this.v.doc.activeElement)) trigger?.focus({preventScroll:true});
+    }
     imm.menu = null; imm.root.querySelector('.ns-flyout')?.remove(); this.fit();
   }
   async toggleFocus() {

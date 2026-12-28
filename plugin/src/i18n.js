@@ -17,4 +17,9 @@ function componentLabel(widget) {
   return widget?.builtin ? tr(widget.name) : widget?.name;
 }
 
-module.exports = {setLanguage,isEnglish,tr,componentLabel};
+function lineLabel(first,last=first) {
+  const numbers=String(first)+(first===last?'':'–'+last);
+  return isEnglish()?(first===last?'Line ':'Lines ')+numbers:'第 '+numbers+' 行';
+}
+
+module.exports = {setLanguage,isEnglish,tr,componentLabel,lineLabel};

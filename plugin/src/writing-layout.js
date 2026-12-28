@@ -77,6 +77,7 @@ function loadSpace(saved, panels, widths) {
         groups.some(g=>g.name===group.name)) continue;
     groups.push({name:group.name,layout:layoutSnapshot(group.layout)});
   }
+  if (Array.isArray(saved?.previous?.items)) state.previous=layoutSnapshot(saved.previous);
   return {...state,groups};
 }
 function saveGroup(state, name, replace = false) {
@@ -144,6 +145,7 @@ function reconcilePins(space, before, after) {
     else if (renamed) items.push({...item,key:added[0]});
   }
   const result={...space,items};
+  if (space.previous?.items) result.previous=reconcilePins(layoutSnapshot(space.previous),before,after);
   if (Array.isArray(space.groups)) result.groups=space.groups.map(group=>({
     name:group.name,layout:reconcilePins(group.layout,before,after),
   }));

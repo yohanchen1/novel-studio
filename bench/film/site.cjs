@@ -3,8 +3,9 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(__dirname, '../..');
-const siteFiles = ['index.html', 'player.css', 'player.js', 'mark.svg'];
-const assets = ['demo.mp4', 'demo.en.mp4', 'demo.zh.vtt', 'demo.en.vtt', 'poster.webp'];
+const siteFiles = ['index.html', 'player.css', 'guide.js', 'player.js', 'mark.svg'];
+const assets = ['demo.mp4', 'demo.en.mp4', 'demo.zh.vtt', 'demo.en.vtt', 'poster.webp',
+  'studio.mp4', 'studio.en.mp4', 'studio.zh.vtt', 'studio.en.vtt', 'studio.zh.webp', 'studio.en.webp'];
 const publish = path.join(root, 'temp', 'pages');
 const files = [...siteFiles, ...assets.map(asset => 'media/' + asset), '.nojekyll'];
 function buildSite() {

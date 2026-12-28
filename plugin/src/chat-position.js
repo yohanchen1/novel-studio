@@ -11,7 +11,13 @@ function indicate(a,b) {
 function fab(a,parent,writing=false) {
   const v = a.v;
   const key = writing ? 'writingFabPos' : 'fabPos';
-  const action = tool(parent,'bot',tr('写作助手 · 拖动可移动'),()=>a.toggle(),'ns-fab');
+  const action = tool(parent,'bot',tr('写作助手 · 拖动可移动'),()=>{
+    if (a.panel && !a.panel.hidden) return a.close();
+    const focus=v.doc.activeElement;
+    if (focus?.matches?.('textarea.ns-note,textarea.ns-space-source') || v.doc.getSelection?.()?.toString().trim() ||
+        (v.writer.editor?.hasFocus() && v.writer.editor.somethingSelected?.())) return a.invoke(focus);
+    return a.open(false);
+  },'ns-fab');
   indicate(a,action);
   action.addEventListener('mousedown',e=>e.preventDefault());
   const apply=pos=>{

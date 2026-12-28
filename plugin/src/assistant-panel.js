@@ -4,7 +4,7 @@ const { el, div, span, icon, button, tool, drag, act, dialog } = require('./ui')
 const { chapterName, clamp, count } = require('./core');
 const { showContext } = require('./chat-preview');
 const { sourceLabel } = require('./materials');
-const { quickActions, locateTarget, wantsComponent } = require('./assistant-context');
+const { quickActions, locateTarget, wantsComponent, wantsArrangement } = require('./assistant-context');
 const menus = require('./chat-pickers');
 
 const title = (b,text) => { b.title=text; b.setAttribute('aria-label',text); };
@@ -71,12 +71,14 @@ function refreshContext(a) {
 function updateMode(a) {
   const ctx = a.turn || {project:a.v.activeProject(),screen:a.v.writer.active?'immersive':a.v.screen,target:a.target,readOnly:a.readOnly};
   const design = a.turn ? ctx.design : wantsComponent(ctx,a.draft);
-  const mode = ctx.readOnly ? tr('只读') : design ? tr('新增组件') : tr('提案');
+  const arranging = a.turn ? ctx.arranging : wantsArrangement(ctx,a.draft);
+  const mode = ctx.readOnly ? tr('只读') : arranging ? tr('排列面板') : design ? tr('新增组件') : tr('提案');
   if (a.mode.dataset.scope === mode) return;
   a.mode.dataset.scope = mode;
   a.mode.querySelector('.ns-label').textContent=mode;
   a.mode.setAttribute('aria-pressed',String(!!ctx.readOnly));
-  title(a.mode,ctx.readOnly?tr('本轮 Studio Bridge 只读，点击允许提交提案'):design?
+  title(a.mode,ctx.readOnly?tr('本轮 Studio Bridge 只读，点击允许提交提案'):arranging?
+    tr('本轮只允许提议排列写作面板，点击切换只读提问'):design?
     tr('本轮只允许提议新增一张卡片，点击切换只读提问'):tr('Studio Bridge 修改需审阅，点击切换只读提问'));
 }
 function drawOptions(a) {

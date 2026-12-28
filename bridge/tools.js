@@ -14,8 +14,12 @@ function tool(name, description, properties = {}, required = []) {
     type: 'object', properties, required, additionalProperties: false,
   } };
 }
+const placements = {type:'array', items:{...string,maxLength:80}, maxItems:24, uniqueItems:true};
 const tools = [
   tool('get_state', '当前作品、章节和组件。操作时传入返回的 projectId 作为 project_id。'),
+  tool('space_arrange', '提议在沉浸写作中组合面板。用 studio_get_state.writingSpace.available 里的 ID，按顺序放到 left、right 或 float 数组。保留未指定的面板，不触及文件。先供作者预览，只有 applied 才已生效。', {
+    ...scope, left:placements,right:placements,float:placements,
+  }, ['project_id']),
   tool('chapter_read', '读取当前作品的 Markdown 正文及版本。同号章节必须指定 rel_path。', { ...scope, ...file }),
   tool('chapter_patch', '提议修改正文，等待作者审阅。先读章节并附 version。用 find + replace 精确替换或 append 追加。line 是 1 起始的起始行。只有 status=applied 才已写入。', {
     ...scope, ...file, version: string, find: string, replace: { type: 'string' }, append: string, line: number,
@@ -50,12 +54,20 @@ function validate(name, args) {
   for (const [key, value] of Object.entries(args)) {
     if (!Object.hasOwn(schema.properties, key)) throw Error('未知参数 ' + key);
     const prop = schema.properties[key];
+    if (prop.type==='array') {
+      if (!Array.isArray(value) || value.length>prop.maxItems ||
+          value.some(id=>typeof id!=='string' || !id.trim() || id.length>prop.items.maxLength)) throw Error('参数无效 '+key);
+      continue;
+    }
     if (value == null || (prop.type === 'integer' ? !Number.isSafeInteger(value) : typeof value !== prop.type) ||
         (prop.enum && !prop.enum.includes(value)) || value.length < prop.minLength || value.length > prop.maxLength) {
       throw Error('参数无效 ' + key);
     }
   }
-  if (name === 'studio_component_add') {
+  if (name === 'studio_space_arrange') {
+    const ids=[...args.left || [],...args.right || [],...args.float || []];
+    if (!ids.length || ids.length>24 || new Set(ids).size!==ids.length) throw Error('请指定 1–24 个不重复的面板');
+  } else if (name === 'studio_component_add') {
     newWidget(args.name, args.type, args.source);
     initialField(args.type, args.text);
   } else if (name === 'studio_component_update') {

@@ -3,7 +3,7 @@ const { tr, componentLabel } = require('./i18n');
 const { div, el, span, tool, select, button, drag, notify } = require('./ui');
 const { RELATED, definitions, widgetType } = require('./layout');
 const { clamp } = require('./core');
-const { loadSpace, layoutSnapshot, systemPanels, panelId, placePanel, railGeometry, fitFrame, isNotePath } = require('./writing-layout');
+const { loadSpace, layoutSnapshot, systemPanels, lanes, panelId, placePanel, railGeometry, fitFrame, isNotePath } = require('./writing-layout');
 const { openPanels, widgetRows } = require('./writing-picker');
 const { createCard, renderCard, destroyCard } = require('./writing-card');
 
@@ -22,6 +22,7 @@ class WritingSpace {
   get root() { return this.writer.imm?.root; }
   get v() { return this.writer.v; }
   get active() { return this.writer.space===this && !this.v.closed; }
+  get previous() { return this.state.previous; }
   save() {
     if (!this.active) return;
     this.v.settings.writingSpaces[this.v.activeProjectId]=this.state;
@@ -31,20 +32,21 @@ class WritingSpace {
     this.refresh();
     this.save()?.catch(notify);
   }
-  switchLayout(layout) {
+  switchLayout(layout,persist=true) {
     if (!this.active) return;
     if ([...this.cards.values()].some(rec=>rec.note?.saving)) throw Error(tr('正在保存笔记，请稍后切换'));
     this.restore();
     const previous=layoutSnapshot(this.state);
     Object.assign(this.state,layoutSnapshot(layout));
-    this.previous=previous;
+    this.state.previous=previous;
     this.drawer=this.state.items.find(i=>i.lane!=='float' && !this.state[i.lane].hidden)?.lane || null;
     if (this.drawer) this.priority=this.drawer;
     if (this.writer.options.focus) {
       this.writer.options.focus=false;
       this.writer.render();
     }
-    this.changed();
+    if (persist) this.changed();
+    else this.refresh();
   }
   picker(lane='right',section='widgets') {
     this.restore();
@@ -122,7 +124,7 @@ class WritingSpace {
       this.quick.classList.add('ns-rail-quick');
     }
     tool(head,'plus',tr('在')+label+tr('添加组件或笔记'),()=>this.picker(lane));
-    tool(head,'panel-'+lane+'-close',tr('收起')+label,()=>this.toggle(lane));
+    tool(head,'panel-'+lane+'-close',tr('收起')+label,()=>this.toggle(lane),'ns-rail-close');
     const list=div(box,'ns-flow-stack');
     const splitter=div(box,'ns-splitter');
     splitter.setAttribute('role','separator');
@@ -134,7 +136,12 @@ class WritingSpace {
       this.priority=lane;
       this.writer.fit();
     };
-    drag(splitter,()=>({width:box.offsetWidth}),(start,dx)=>resize(start.width,dx),()=>this.save());
+    drag(splitter,()=>({width:box.offsetWidth, prior:this.state[lane].width, priority:this.priority}),
+      (start,dx)=>resize(start.width,dx),()=>this.save(),start=>{
+        this.state[lane].width=start.prior;
+        this.priority=start.priority;
+        this.writer.fit();
+      });
     splitter.onkeydown=e=>{
       if (!['ArrowLeft','ArrowRight'].includes(e.key)) return;
       e.preventDefault();e.stopPropagation();
@@ -176,7 +183,10 @@ class WritingSpace {
       catch (e) { rec.body.textContent=tr('无法显示面板。')+e.message; }
     }
     for (const side of ['left','right']) {
-      this.rails[side].name.textContent=(side==='left'?tr('写作导航'):tr('写作空间'))+' · '+counts[side];
+      const {name,list}=this.rails[side];
+      name.textContent=tr(lanes[side]);
+      name.title=name.textContent+' · '+counts[side];
+      list.style.setProperty('--ns-chapter-count',String(this.v.chapters().length));
     }
     this.quickRows=widgetRows(this.v).filter(r=>r.kind!=='template');
     const options=this.quickRows.map(r=>[panelId(r),(ids.has(panelId(r))?'✓ ':'')+r.title]);

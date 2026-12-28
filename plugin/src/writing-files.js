@@ -39,9 +39,10 @@ function renameWritingFiles(settings, oldPath, newPath, previous) {
   }
   for (const state of Object.values(settings.writingSpaces || {})) {
     update(state);
+    update(state?.previous);
     for (const group of Array.isArray(state?.groups)?state.groups:[]) update(group?.layout);
   }
-  update(previous);
+  if (!Object.values(settings.writingSpaces || {}).some(s=>s?.previous===previous)) update(previous);
   const drafts=settings.writingDrafts;
   for (const {id,project,path,draft} of draftEntries(drafts)) {
     const key=moved(path);

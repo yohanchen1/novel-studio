@@ -1,7 +1,7 @@
 'use strict';
 const { tr } = require('./i18n');
+const { layoutMenu } = require('./writing-layout-menu');
 const { pointReading } = require('./assistant-context');
-const { editorTarget } = require('./targets');
 const { el, div, span, icon, button, tool, select, check, act, notify } = require('./ui');
 const { chapterName } = require('./core');
 
@@ -39,6 +39,7 @@ function showMenu(writer, key) {
   const box = div(imm.root, 'ns-flyout');
   const { options, v } = writer;
   const save = () => v.plugin.saveSettings();
+  if (key === 'layouts') layoutMenu(writer,box);
   if (key === 'style') {
     div(box, 'ns-kicker', tr('正文排版'));
     select(box, tr('正文字体'), [['serif', tr('宋体 · Noto Serif SC')], ['sans', tr('黑体 · Noto Sans SC')],
@@ -77,9 +78,29 @@ function updateChapter(writer) {
   const {root, doc} = writer.imm;
   const list = writer.v.chapters();
   const index = list.findIndex(d => d.rel_path === doc.rel_path);
-  root.querySelector('.ns-ni-title').textContent = chapterName(doc);
+  const title=root.querySelector('.ns-ni-title');
+  title.textContent=title.title=chapterName(doc);
   root.querySelector('.ns-prev-chapter').disabled = index < 1;
   root.querySelector('.ns-next-chapter').disabled = index >= list.length - 1;
+}
+
+function compactMenu(writer, actions) {
+  const {imm}=writer;
+  if (imm.menu==='more') return writer.closeMenu();
+  writer.closeMenu();
+  imm.menu='more';
+  const menu=div(imm.root,'ns-flyout ns-writing-actions');
+  const trigger=imm.root.querySelector('.ns-writing-more');
+  trigger.setAttribute('aria-expanded','true');
+  for (const action of actions) {
+    const row=button(menu,tr(action.label),action.glyph,()=>{
+      writer.closeMenu();
+      return action.run();
+    },'ns-quiet '+action.group);
+    row.disabled=action.control.disabled;
+  }
+  writer.fit();
+  [...menu.querySelectorAll('button:not([disabled])')].find(row=>row.offsetWidth)?.focus({preventScroll:true});
 }
 
 function renderWriting(writer) {
@@ -87,31 +108,46 @@ function renderWriting(writer) {
   const prior = root.querySelector('.ns-reader');
   root.replaceChildren();
   const top = div(root, 'ns-ni-top');
+  const actions=[];
+  function command(glyph,label,run,group,style='') {
+    const control=tool(top,glyph,tr(label),run,style+' '+group);
+    actions.push({glyph,label,run,group,control});
+    return control;
+  }
   tool(top, 'arrow-left', tr('退出写作 · Esc'), () => writer.exit(), 'ns-exit');
   tool(top, 'panel-left', tr('展开或收起左栏'), () => writer.space.toggle('left'), 'ns-rail-toggle-left');
   const combo = div(top, 'ns-ni-name');
   span(combo, 'ns-ni-project', v.activeProject().name);
   icon(combo, 'chevron-right');
   span(combo, 'ns-ni-title');
-  tool(top, 'chevron-left', tr('上一章 · Alt + ←'), () => writer.step(-1), 'ns-prev-chapter');
-  tool(top, 'chevron-right', tr('下一章 · Alt + →'), () => writer.step(1), 'ns-next-chapter');
+  command('chevron-left','上一章 · Alt + ←',()=>writer.step(-1),'ns-chapter-nav','ns-prev-chapter');
+  command('chevron-right','下一章 · Alt + →',()=>writer.step(1),'ns-chapter-nav','ns-next-chapter');
   updateChapter(writer);
   div(top, 'ns-space');
   const status = div(top, 'ns-ni-stats');
   span(status, 'ns-ni-wc'); icon(status, 'check'); span(status, 'ns-save-status');
-  if (!imm.reading) {
-    const ask = tool(top, 'sparkles', tr('指定选区或光标给助手 · Alt + K'), () => v.assistant.pin(editorTarget(v)));
-    ask.onmousedown=e=>e.preventDefault();
-  }
-  tool(top, 'history', tr('修改记录'), () => v.review.history());
-  tool(top, imm.reading ? 'pen-line' : 'book-open-text', imm.reading ? tr('返回编辑') : tr('连续阅读'), () => writer.setReading(!imm.reading), imm.reading ? 'is-on' : '');
-  tool(top, 'type', tr('字体与排版'), () => showMenu(writer, 'style'), 'ns-menu-trigger');
+  const ask = tool(top,'sparkles',tr('呼出 AI · Alt + K，提问 · Alt + Shift + K'),
+    ()=>v.assistant.invoke(v.doc.activeElement),'ns-assistant-trigger');
+  ask.onmousedown=e=>e.preventDefault();
+  actions.push({glyph:'sparkles',label:'呼出写作助手',run:()=>v.assistant.open(false),group:'ns-tiny-action',control:ask});
+  command('history','修改记录',()=>v.review.history(),'ns-secondary-action');
+  command(imm.reading?'pen-line':'book-open-text',imm.reading?'返回编辑':'连续阅读',
+    ()=>writer.setReading(!imm.reading),'ns-secondary-action',imm.reading?'is-on':'');
+  command('type','字体与排版',()=>showMenu(writer,'style'),'ns-secondary-action','ns-menu-trigger');
   const related=button(top,tr('作品相关'),'folder-tree',()=>writer.space.openRelated(),'ns-quiet ns-related-trigger');
   related.title=tr('打开本书的资料与笔记');
+  actions.push({glyph:'folder-tree',label:'打开作品相关',run:()=>writer.space.openRelated(),group:'ns-small-action',control:related});
   related.setAttribute('aria-label',tr('打开作品相关'));
   const picker=button(top,tr('组件与笔记'),'panels-top-left',()=>writer.space.picker(),'ns-quiet ns-space-trigger');
   picker.title=tr('组件与笔记 · 勾选、移动或浮动显示');
   picker.setAttribute('aria-label',tr('组件与笔记'));
+  const layouts=button(top,tr('布局'),'panels-left-bottom',()=>showMenu(writer,'layouts'),'ns-quiet ns-menu-trigger ns-layout-trigger');
+  layouts.setAttribute('aria-label',tr('我的布局'));
+  layouts.title=tr('切换组合、保存布局或从空白开始');
+  actions.push({glyph:'panels-left-bottom',label:'我的布局',run:()=>showMenu(writer,'layouts'),group:'ns-small-action',control:layouts});
+  const more=tool(top,'ellipsis',tr('更多写作操作'),()=>compactMenu(writer,actions),'ns-menu-trigger ns-writing-more');
+  more.setAttribute('aria-expanded','false');
+  more.setAttribute('aria-haspopup','true');
   tool(top, 'panel-right', tr('展开或收起右栏'), () => writer.space.toggle('right'), 'ns-rail-toggle-right');
   tool(top, writer.options.focus ? 'minimize' : 'focus', tr('专注写作 · F8'), () => writer.toggleFocus(), writer.options.focus ? 'is-on' : '');
   if (writer.options.toolbar && !writer.options.focus && !imm.reading) toolbar(writer, root);

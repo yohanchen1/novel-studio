@@ -1,6 +1,7 @@
 'use strict';
 const { tr, isEnglish } = require('./i18n');
 const { div, span, button, tool, drag, act, dialog } = require('./ui');
+const { bindDrag } = require('./writing-drag');
 const { clamp } = require('./core');
 const { lanes, panelId } = require('./writing-layout');
 const { widgetContent } = require('./widget-content');
@@ -37,58 +38,9 @@ function panelMenu(space,rec) {
   },'ns-panel-menu');
 }
 
-function bindDrag(space,rec,grip) {
-  let marker;
-  function clearMarker() {
-    marker?.classList.remove('ns-flow-before','ns-flow-append');marker=null;
-  }
-  drag(grip,e=>{
-    const r=rec.box.getBoundingClientRect(), bounds=space.floats.getBoundingClientRect();
-    return {x:e.clientX,y:e.clientY,r,bounds};
-  },(s,dx,dy)=>{
-    const x=s.x+dx,y=s.y+dy;
-    clearMarker();
-    rec.box.classList.add('is-moving');
-    s.lane='float';s.before=null;
-    for (const lane of ['left','right']) {
-      const rail=space.rails[lane];
-      const r=rail.box.getBoundingClientRect();
-      if (rail.box.hidden || x<r.left || x>r.right || y<r.top || y>r.bottom) continue;
-      s.lane=lane;
-      const next=[...rail.list.children].find(box=>{
-        const rect=box.getBoundingClientRect();
-        return box!==rec.box && y<rect.top+rect.height/2;
-      });
-      s.before=next?.dataset.panelId || null;
-      marker=next || rail.list;
-      marker.classList.add(next?'ns-flow-before':'ns-flow-append');
-      break;
-    }
-    if (s.lane==='float') {
-      s.frame={x:s.r.left+dx-s.bounds.left,y:s.r.top+dy-s.bounds.top,
-        width:s.r.width,height:rec.item.collapsed?rec.item.frame?.height || 320:s.r.height};
-      marker=space.floats;
-    }
-    const preview=s.preview ||= div(space.root,'ns-flow-drag-preview',space.describe(rec.item).title);
-    preview.textContent=tr(lanes[s.lane])+' · '+space.describe(rec.item).title;
-    preview.style.transform='translate('+Math.round(x+10)+'px,'+Math.round(y+10)+'px)';
-  },s=>{
-    s.preview?.remove();clearMarker();rec.box.classList.remove('is-moving');
-    space.move(rec.item,s.lane,s.before,s.lane==='float'?s.frame:null);
-  });
-  grip.onkeydown=act(e=>{
-    const step={ArrowUp:-1,ArrowDown:1}[e.key];
-    const lane={ArrowLeft:'left',ArrowRight:'right',Home:'float'}[e.key];
-    if (!step && !lane) return;
-    e.preventDefault();e.stopPropagation();
-    if (lane) space.move(rec.item,lane);
-    else space.reorder(rec.item,step);
-    grip.focus();
-  });
-}
-
 function bindSize(space,rec,handle) {
-  const start=()=>({width:rec.box.offsetWidth,height:rec.box.offsetHeight,x:rec.box.offsetLeft,y:rec.box.offsetTop});
+  const start=()=>({width:rec.box.offsetWidth,height:rec.box.offsetHeight,x:rec.box.offsetLeft,y:rec.box.offsetTop,
+    original:{...rec.item}});
   const resize=(s,dx,dy)=>{
     const item=rec.item;
     if (item.lane==='float') {
@@ -99,7 +51,12 @@ function bindSize(space,rec,handle) {
       sizeCard(rec);
     }
   };
-  drag(handle,start,resize,()=>space.save());
+  drag(handle,start,resize,()=>space.save(),s=>{
+    delete rec.item.height;delete rec.item.frame;
+    Object.assign(rec.item,s.original);
+    sizeCard(rec);
+    space.writer.fit();
+  });
   handle.onkeydown=act(e=>{
     const delta={ArrowLeft:[-20,0],ArrowRight:[20,0],ArrowUp:[0,-20],ArrowDown:[0,20]}[e.key];
     if (!delta) return;
@@ -116,7 +73,8 @@ function createCard(space,item) {
   const rec={item,box,head};
   const grip=tool(head,'grip-vertical',tr('拖动面板 · 方向键移动，Home 浮动'),null,'ns-flow-grip');
   const toggle=()=>{
-    rec.item.collapsed=!rec.item.collapsed;
+    if (rec.item.collapsed) delete rec.item.collapsed;
+    else rec.item.collapsed=true;
     space.changed();
   };
   rec.toggle=button(head,'','',toggle,'ns-flow-title');
@@ -156,7 +114,7 @@ function renderCard(space,rec,reason) {
   const {item,body,box}=rec, v=space.v, writer=space.writer;
   const {title,widget}=space.describe(item);
   rec.label.textContent=title;
-  rec.toggle.title=(item.collapsed?tr('展开'):tr('折叠'))+' · '+title;
+  rec.toggle.title=(item.collapsed?tr('展开'):tr('折叠'))+' · '+title+' · '+tr('点击折叠或展开，拖动可换栏或浮动');
   rec.toggle.setAttribute('aria-label',rec.toggle.title);
   rec.close.title=tr('关闭 · ')+title;
   rec.close.setAttribute('aria-label',rec.close.title);
@@ -207,6 +165,7 @@ function renderCard(space,rec,reason) {
 }
 
 function destroyCard(rec) {
+  rec.cancelDrag?.();
   rec.note?.dispose();
   rec.box.remove();
 }

@@ -12,12 +12,22 @@ const { isLibraryDoc, libraryIndex, librarySummary, libraryTitle, widgetDocument
 const { checkScope, targetSource, targetInfo, widgetTarget, reviewTarget } = require('./targets');
 const { notify } = require('./ui');
 const { systemPanels } = require('./writing-layout');
+const { availablePanels, reviewArrangement } = require('./writing-arrange');
 
 function state(v) {
   const p = v.activeProject();
   const turn = v.assistant?.turn, t = turn?.target;
   const chapter = t?.material ? null : turn?.chapter || v.writer.doc || v.lastDoc;
   const space=v.writer.space?.state;
+  const writingSpace = space ? {
+    available:availablePanels(v.writer.space),
+    panels:space.items.filter(i=>i.kind!=='note').map(i=>({kind:i.kind,name:i.key,lane:i.lane,collapsed:!!i.collapsed})),
+    noteCount:space.items.filter(i=>i.kind==='note').length,
+  } : undefined;
+  if (turn?.arranging) return {
+    projectId:p?.id || null, screen:v.writer.active?'immersive':v.screen,
+    writingSpace, pending:v.review.busy, loading:!!v.loading,
+  };
   const panels=space ? Object.fromEntries(Object.keys(systemPanels).map(kind=>[kind,space.items.some(item=>item.kind===kind)])) : v.settings.immersivePanels;
   const info = d => ({ id: d.id, chapter_no: d.chapter_no, rel_path: d.rel_path, title: chapterName(d) });
   return {
@@ -25,10 +35,7 @@ function state(v) {
     screen: v.writer.active ? 'immersive' : v.screen,
     nativeImmersive: v.writer.active, chapter: chapter ? info(chapter) : null,
     chapters: v.chapters().map(info), panels,
-    writingSpace: space ? {
-      panels:space.items.filter(i=>i.kind!=='note').map(i=>({kind:i.kind,name:i.key,lane:i.lane,collapsed:!!i.collapsed})),
-      noteCount:space.items.filter(i=>i.kind==='note').length,
-    } : undefined,
+    writingSpace,
     library: p ? librarySummary(v.documents) : null,
     components: p ? definitions(p, v.layout()).map(w => ({ ...w, pos: w.position })) : [],
     target: t ? {target_id:t.id,kind:t.kind,doc_type:t.material,label:t.label,rel_path:t.path,name:t.name} : null,
@@ -55,11 +62,12 @@ async function run(v, name, args, signal) {
   const review = async promise => {
     const result = await promise;
     if (turn && turn === v.assistant?.turn) {
-      if ((turn.target || turn.design) && result?.status === 'applied') turn.applied = result;
+      if ((turn.target || turn.design || turn.arranging) && result?.status === 'applied') turn.applied = result;
       v.assistant.reportReview?.(result);
     }
     return result;
   };
+  if (name === 'studio_space_arrange') return review(reviewArrangement(v,args,signal));
   if (name === 'studio_target_read') {
     await targetSource(v,turn.target);
     if (signal?.aborted) throw Error(tr('请求已取消'));

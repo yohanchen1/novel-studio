@@ -8,7 +8,8 @@ const { ChatLog } = require('./chat-log');
 const { writeTranscript } = require('./sessions');
 const { prepareFiles, promptBlocks } = require('./prompt');
 const { editorTarget, targetSource, reviewTarget } = require('./targets');
-const { currentContext, wantsComponent, reference, beginPoint, selectionHint } = require('./assistant-context');
+const { currentContext, wantsComponent, wantsArrangement, reference, beginPoint } = require('./assistant-context');
+const { invoke,selectionHint } = require('./assistant-invoke');
 const panel = require('./assistant-panel');
 const menus = require('./chat-pickers');
 const position = require('./chat-position');
@@ -32,7 +33,18 @@ class Assistant {
   fab(parent,writing=false) { position.fab(this,parent,writing); }
   fit() { if (this.v.doc && this.v.root) position.place(this); }
   toggle() { if (this.panel && !this.panel.hidden) this.close(); else this.open(); }
-  open() {
+  invoke(node,ask=false) { return invoke(this,node,ask); }
+  ask(ref) {
+    if (this.busy || this.changing) throw Error(tr('请先停止或等待本轮结束'));
+    this.recall();
+    const prior=this.refs;
+    this.refs=prior.filter(item=>!item.transient);
+    try { if (ref) reference(this,ref); }
+    catch (error) { this.refs=prior;throw error; }
+    this.pendingReply=null;this.target=null;this.readOnly=true;
+    this.open(false);
+  }
+  open(capture=true) {
     if (this.v.closed) return;
     this.recall();
     if (this.panel?.hidden) {this.panel.hidden=false;this.fit();}
@@ -49,7 +61,8 @@ class Assistant {
         if (this.popup && !this.popup.contains(e.target)) menus.close(this,false);
       },opts);
     }
-    this.captureSelection();
+    this.hint?.remove();clearTimeout(this.hintTimer);
+    if (capture) this.captureSelection();
     this.refreshContext();this.input.focus();
     this.prepare().catch(notify);
   }
@@ -78,6 +91,7 @@ class Assistant {
     if (data) { Object.assign(this,data);this.drafts.delete(this.draftKey); }
   }
   reset() {
+    this.lastPoint=null;this.hint?.remove();clearTimeout(this.hintTimer);
     this.stash();
     if (this.busy) this.stop();
     this.close();this.generation++; this.channel.disconnect();
@@ -201,7 +215,7 @@ class Assistant {
     reference(this,{key:'reply:'+m.text,label:tr('引用回复'),text:m.text});this.input?.focus();
   }
   selectionChanged() {
-    if (!this.v.writer.active) return;
+    if (this.v.closed) return;
     clearTimeout(this.hintTimer);
     this.hintTimer=setTimeout(act(()=>{
       selectionHint(this);
@@ -210,7 +224,7 @@ class Assistant {
   }
   captureSelection() {
     const w=this.v.writer;
-    if (this.v.doc?.activeElement?.closest?.('.ns-flow-card,.ns-flow-stage')) return;
+    if (this.readOnly || !w.editor?.hasFocus() || this.v.doc?.activeElement?.closest?.('.ns-flow-card,.ns-flow-stage')) return;
     if (!this.target && !this.busy && w.editor?.somethingSelected() && !w.imm.reading) {
       const t=editorTarget(this.v);
       if (this.ignored!==this.selectionKey(t)) {this.target=t;this.refreshContext();}
@@ -221,12 +235,16 @@ class Assistant {
     if (this.target) this.ignored=this.selectionKey(this.target);
     this.target=null;this.refreshContext();this.input?.focus();
   }
-  pin(t) {
+  pin(t,edit=false) {
     if (this.busy || this.changing) throw Error(tr('请先停止或等待本轮结束'));
     if (t.projectId!==this.v.activeProjectId) throw Error(tr('作品已切换'));
     this.recall();
     if (this.pendingReply && t.mode==='layout') {
       this.pendingReply=null;throw Error(tr('请指定正文、创作笔记或关键词。数据组件由记忆和章节生成。'));
+    }
+    if (edit) {
+      this.readOnly=false;
+      this.refs=this.refs.filter(item=>!item.transient);
     }
     this.target=t;this.ignored=null;this.hint?.remove();
     this.open();
@@ -243,7 +261,7 @@ class Assistant {
   place(m) {
     const t=this.target;
     if (t && t.mode!=='layout') return this.applyReply(m,t);
-    if (this.v.writer.editor?.somethingSelected() && !this.v.writer.imm.reading) return this.applyReply(m,editorTarget(this.v));
+    if (this.v.writer.editor?.hasFocus() && this.v.writer.editor.somethingSelected() && !this.v.writer.imm.reading) return this.applyReply(m,editorTarget(this.v));
     this.point(m);
   }
   async applyComponentReply(m) {
@@ -301,7 +319,10 @@ class Assistant {
     const files=quick?[]:this.files.slice();
     if (!text && !files.length) return;
     const ctx=quick ? {...currentContext(this,null),line:null,refs:[],carry:'',readOnly:false,design:true} : this.context();
-    if (!quick) ctx.design=wantsComponent(ctx,text);
+    if (!quick) {
+      ctx.arranging=wantsArrangement(ctx,text);
+      ctx.design=!ctx.arranging && wantsComponent(ctx,text);
+    }
     const originalTarget=ctx.target;
     if (ctx.target) ctx.target={...ctx.target,id:crypto.randomUUID()};
     const valid=()=>this.generation===seq && !this.v.closed && !this.turn?.controller.signal.aborted;
@@ -335,7 +356,7 @@ class Assistant {
       const size=this.messages.length;
       const client = c.client;
       // Limit the override to this Studio client and this turn. Never write to the host's preferences.
-      const confirmTools = (turn.design || turn.readOnly || turn.target) && c.host?.settings?.autoAllowPermissions === true &&
+      const confirmTools = (turn.design || turn.arranging || turn.readOnly || turn.target) && c.host?.settings?.autoAllowPermissions === true &&
         typeof client.updateAutoAllow === 'function';
       if (confirmTools) client.updateAutoAllow(false);
       try { await client.sendPrompt(c.session,blocks); }

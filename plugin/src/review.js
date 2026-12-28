@@ -1,24 +1,44 @@
 'use strict';
-const { tr, componentLabel } = require('./i18n');
+const { tr, componentLabel,lineLabel } = require('./i18n');
 const { el, div, span, button, actions, dialog, empty, notify } = require('./ui');
-const { count } = require('./core');
+const { count, bodyText } = require('./core');
 const { digest, difference, validateFile, validateNote, checkedContent, editorMatches, Journal } = require('./edits');
 const { changeLayout, definitions, widgetType, actionLabels } = require('./layout');
 const { isLibraryDoc, widgetDocuments, sourceLabel } = require('./materials');
 const { layoutChanges, restoreLayout } = require('./layout-history');
 const { noteDraftId } = require('./writing-files');
 
+function reviewContext(edit) {
+  const {before,offset,removed}=edit;
+  const end=offset+removed.length;
+  const left=before.slice(Math.max(0,offset-135),offset).split(/\r?\n/).at(-1);
+  const right=before.slice(end,end+135).split(/\r?\n/)[0];
+  const lead=Array.from(left), tail=Array.from(right);
+  return {left:lead.length>64?'…'+lead.slice(-64).join(''):left,
+    right:tail.length>64?tail.slice(0,64).join('')+'…':right};
+}
+
+function losesEvidence(edit,records) {
+  if (!Array.isArray(records) || !records.length) return false;
+  const before=bodyText(edit.before),after=bodyText(edit.after);
+  return records.some(row=>{
+    const quote=typeof row?.quote==='string'?row.quote.trim().replace(/\r\n/g,'\n'):'';
+    return quote && before.includes(quote) && !after.includes(quote);
+  });
+}
+
 function renderDiff(parent, edit) {
-  const { offset, before, removed, inserted } = edit;
-  const left = before.slice(Math.max(0, offset - 105), offset);
-  const right = before.slice(offset + removed.length, offset + removed.length + 105);
-  div(parent, 'ns-diff-stat', tr('第 ') + edit.line + tr(' 行　− ') + count(Array.from(removed).length) + tr(' 字　＋ ') + count(Array.from(inserted).length) + tr(' 字'));
+  const { removed, inserted } = edit;
+  const {left,right}=reviewContext(edit);
+  div(parent, 'ns-diff-stat', lineLabel(edit.line) + '　− ' + count(Array.from(removed).length) + tr(' 字　＋ ') + count(Array.from(inserted).length) + tr(' 字'));
   for (const [label, text, kind] of [[tr('原文'), removed, 'remove'], [tr('修改后'), inserted, 'insert']]) {
     div(parent, 'ns-kicker', label);
     const section = div(parent, 'ns-diff ' + kind);
-    span(section, '', (offset > left.length ? '…' : '') + left);
-    span(section, 'ns-diff-change', text || (kind === 'remove' ? tr('（插入位置）') : tr('（删除）')));
-    span(section, '', right + (offset + removed.length + right.length < before.length ? '…' : ''));
+    span(section, '', left);
+    const change=span(section, 'ns-diff-change', text || (kind === 'remove' ? tr('（插入位置）') : tr('（删除）')));
+    span(section, '', right);
+    const top=change.offsetTop-section.offsetTop;
+    if (top>section.clientHeight*.6) section.scrollTop=top-section.clientHeight*.25;
   }
 }
 
@@ -104,9 +124,13 @@ class Review {
         this.modal = modal;
         div(body, 'ns-review-source', '《' + p.name + '》　' + target + '　·　' + origin);
         const content = div(body, 'ns-review-content');
+        const facts=kind==='text' && file ? app.metadataCache?.getFileCache?.(file)?.frontmatter?.novel_memory : null;
         const draw = () => {
           content.replaceChildren();
           if (preview || file) renderDiff(content, preview || edit); else renderLayoutDiff(content, p, edit, v.documents);
+          if (losesEvidence(edit,facts)) {
+            div(content,'ns-review-warning',tr('改后正文将不再包含一条或多条记忆引文。请核对本章的 novel_memory。'));
+          }
         };
         draw();
         let field;
@@ -248,4 +272,4 @@ class Review {
       undoOf: entry.id, origin: tr('撤销 · ') + entry.origin });
   }
 }
-module.exports = { Review };
+module.exports = { Review, reviewContext, losesEvidence };

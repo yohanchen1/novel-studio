@@ -37,6 +37,7 @@ const HELP = [
   '  target-patch --project ID --target 目标ID --replace 新文字',
   '  patch --find 原文 --replace 新文字 [--rel 路径 --version 版本 --line 行号]',
   '  append --text 文字 [--rel 路径 --version 版本]  在章末追加',
+  '  space-arrange --project ID --left chapters --right globalMemory,widget:作品相关 [--float memory]',
   '  component-read --name 名                    查看组件内容和版本',
   '  component-set --project ID --name 名 --version 版本 --text 文字',
   '  component-add --name 名 --type 类型 [--text 内容]  ' + Object.keys(types).join(' / '),
@@ -51,7 +52,7 @@ const HELP = [
   '可用 --replace= 明确删除选段。json <studio_工具名> 从标准输入读取 JSON 对象，支持多行文本。',
 ].join('\n');
 const methods = {
-  state:'get_state', read:'chapter_read', memory:'memory', search:'search',
+  'space-arrange':'space_arrange',state:'get_state', read:'chapter_read', memory:'memory', search:'search',
   'library-list':'library_list', 'library-read':'library_read',
   target:'target_read', 'target-patch':'target_patch', patch:'chapter_patch', append:'chapter_patch',
   open:'open_chapter', 'immersive enter':'enter_immersive', 'immersive exit':'exit_immersive',
@@ -63,6 +64,10 @@ for (const tool of tools.filter(t => t.name.startsWith('studio_component_'))) {
 const aliases = { rel_path:'rel', chapter_no:'chapter', target_id:'target', new_name:'new-name',
   project_id:'project', doc_type:'type', append:'text' };
 function convert(flag, value, prop) {
+  if (prop.type === 'array') {
+    if (value.startsWith('[')) return JSON.parse(value);
+    return value.split(',').map(id=>id.trim());
+  }
   if (prop.type === 'boolean') {
     if (!['true','false'].includes(value)) throw Error('--' + flag + ' 需要 true 或 false');
     return value === 'true';

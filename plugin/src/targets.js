@@ -1,5 +1,5 @@
 'use strict';
-const { tr, componentLabel } = require('./i18n');
+const { tr, componentLabel,lineLabel } = require('./i18n');
 const crypto = require('crypto');
 const { chapterName, bodyText } = require('./core');
 const { digest, editorMatches, validateFile, spliceEdit } = require('./edits');
@@ -25,7 +25,7 @@ function targetAt(projectId, doc, value, from, to = from) {
   if (start > end) throw Error(tr('选区位置无效'));
   const mode = start === end ? 'insert' : 'replace';
   const material = isLibraryDoc(doc) ? doc.doc_type : undefined;
-  const range = tr('第 ') + (from.line+1) + (from.line===to.line ? '' : '–'+(to.line+1)) + tr(' 行');
+  const range = lineLabel(from.line+1,to.line+1);
   return { id:crypto.randomUUID(), kind:'text', projectId, mode, path:doc.rel_path, material,
     label:(material ? libraryTitle(doc)+' · ' : '')+range + (mode === 'insert' ? tr(' · 光标') : tr(' · 选区')),
     title:material ? libraryTitle(doc) : chapterName(doc),
@@ -157,10 +157,13 @@ function checkScope(v,name,args) {
   }
   if (!turn) return;
   if (turn.projectId!==v.activeProjectId || turn.controller?.signal.aborted) throw Error(tr('作品或请求已切换'));
+  if (turn.arranging && name!=='studio_space_arrange' && name!=='studio_get_state') {
+    throw Error(tr('本轮仅允许提议排列写作面板'));
+  }
   if ((turn.readOnly || turn.design || t) && ['studio_open_chapter','studio_enter_immersive','studio_exit_immersive'].includes(name)) {
     throw Error(tr('本次已指定目标或只读，不能切换页面'));
   }
-  const mutation = name==='studio_target_patch' || name==='studio_chapter_patch' ||
+  const mutation = name==='studio_space_arrange' || name==='studio_target_patch' || name==='studio_chapter_patch' ||
     (name.startsWith('studio_component_') && name!=='studio_component_read');
   if (!mutation) return;
   if (turn.readOnly) throw Error(tr('本次为只读提问，请在对话中回答'));

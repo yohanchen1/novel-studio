@@ -206,4 +206,4 @@ function openPanels(space, destination = 'right', initial = 'widgets') {
     draw(true);search.focus();
   },'ns-space-picker');
 }
-module.exports = { openPanels, widgetRows, manuscriptRows, vaultRows };
+module.exports = { openPanels, storeLayout, manageLayouts, widgetRows, manuscriptRows, vaultRows };

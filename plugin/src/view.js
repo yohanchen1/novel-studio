@@ -7,7 +7,7 @@ const { isLibraryDoc } = require('./materials');
 const { div, empty, button, notify, act, dialog, el } = require('./ui');
 const { Writer } = require('./writer');
 const { Assistant } = require('./assistant');
-const { editorTarget } = require('./targets');
+const { shortcut,editorAction } = require('./assistant-invoke');
 const { Review } = require('./review');
 const { state, run } = require('./bridge');
 const { renderShell, renderLibrary, renderDirectories } = require('./library');
@@ -80,36 +80,29 @@ class StudioView extends ItemView {
         }
         if (this.writer.active) return this.writer.escape(e);
         if (this.expanded) { e.preventDefault(); this.expand(false); }
-      } else if (e.altKey && !e.metaKey && !e.ctrlKey && !e.shiftKey && e.key.toLowerCase()==='k') {
-        if (!this.writer.active && !this.root.contains(e.target) && !this.assistant.panel?.contains(e.target)) {
-          const view=this.app.workspace.activeLeaf?.view;
-          const doc=this.editorDocument(view?.file);
-          if (!doc || !view.editor?.hasFocus() || view.getMode?.()==='preview' || !view.containerEl?.contains(e.target)) return;
-          e.preventDefault();e.stopPropagation();
-          return this.assistant.pin(editorTarget(this,'selection',view.editor,doc));
-        }
-        e.preventDefault();e.stopPropagation();
-        const selection=this.doc.getSelection();
-        const preview=!selection?.isCollapsed && selection?.anchorNode?.parentElement?.closest('.ns-space-markdown');
-        const card = this.writer.space?.recordFor(e.target) || (preview && this.writer.space?.recordFor(preview));
-        if (card?.note) return card.note.point();
-        if (card?.point) return card.point();
-        if (this.writer.active && !this.writer.imm.reading) return this.assistant.pin(editorTarget(this));
-        this.assistant.open();this.assistant.point();
+      } else if (e.altKey && !e.metaKey && !e.ctrlKey && e.key.toLowerCase()==='k') {
+        return shortcut(this.assistant,e);
       } else if (this.writer.active) return this.writer.keydown(e);
     }), true);
+    this.registerDomEvent(this.doc,'pointerdown',e=>{
+      if (this.assistant.hint?.contains(e.target) || e.target.closest?.('.ns-assistant-trigger,.ns-fab')) return;
+      this.assistant.lastPoint=e.target.closest?.('[data-ns-point],.ns-flow-card,.ns-flow-stage') || null;
+      this.assistant.hint?.remove();
+    },true);
     this.registerDomEvent(this.doc,'selectionchange',()=>this.assistant.selectionChanged());
     this.registerDomEvent(this.doc,'scroll',e=>{
-      if (this.writer.active && this.writer.imm.surface?.contains(e.target)) this.assistant.hint?.remove();
+      if (!this.assistant.panel?.contains(e.target)) this.assistant.hint?.remove();
     },true);
     this.registerEvent(this.app.workspace.on('editor-menu',(menu,editor,info)=>{
       const doc=this.editorDocument(info?.file), epoch=this.epoch;
       if (!doc) return;
-      menu.addItem(item=>item.setTitle(isLibraryDoc(doc) ? tr('指定资料片段给 Novel Studio 助手') : tr('指定给 Novel Studio 助手'))
-        .setIcon('sparkles').onClick(act(()=>{
+      const action=(title,glyph,ask)=>menu.addItem(item=>item.setTitle(title)
+        .setIcon(glyph).onClick(act(()=>{
           if (this.epoch!==epoch || this.closed || this.editorDocument(info.file)?.rel_path !== doc.rel_path) throw Error(tr('目标文件已变化'));
-          return this.assistant.pin(editorTarget(this,'selection',editor,doc));
+          return editorAction(this.assistant,editor,doc,ask);
         })));
+      if (editor.somethingSelected?.()) action(tr('用 Novel Studio 询问选区'),'message-circle',true);
+      action(isLibraryDoc(doc) ? tr('指定资料片段给 Novel Studio 助手') : tr('指定给 Novel Studio 助手'),'sparkles',false);
     }));
     this.registerEvent(this.app.workspace.on('active-leaf-change', leaf => {
       if (this.closed || !leaf || this.writer.switching) return;

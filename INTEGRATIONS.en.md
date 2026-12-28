@@ -2,7 +2,7 @@
 
 # Optional integrations
 
-To follow the [mallet in the film](https://yohanchen1.github.io/novel-studio/?lang=en&t=9.4&cc=en), install only the plugin and the sample book. Add an integration when you have a specific use for it.
+To follow the [mallet in the film](https://yohanchen1.github.io/novel-studio/?film=story&lang=en&t=9.4&cc=en), install only the plugin and the sample book. Add an integration when you have a specific use for it.
 
 | Goal | What you need | Data involved |
 | --- | --- | --- |
@@ -13,13 +13,20 @@ To follow the [mallet in the film](https://yohanchen1.github.io/novel-studio/?la
 
 ## Writing assistant
 
-1. In a test vault, install and enable Agent Client. Configure an ACP agent there. Check that it responds to a simple question without attachments.
-2. Open chapter two of *Tideglass*. Verify the agent and conversation in **Writing assistant**. Try a read-only question first. “Does this passage identify who struck the post?”
-3. For a targeted edit, [connect the Bridge](#connect-to-the-open-book) to the agent. In the manuscript, select only “The white mark was underwater.” Press `Alt + K`, then attach *Tide Clock* from **References**. Check the selected target and attached context. Enable proposals for this request.
-4. Ask “Rewrite only this sentence. Show the water level in the torch beam. Leave the cause unexplained.” Inspect the original and the proposal in the review window. Reject it once and verify that the sentence is unchanged. If the agent only returns prose, check that it has access to `studio_get_state` and `studio_target_patch`.
-5. When the text has changed, a file has moved or the target has expired, read and select the passage again. To revise a note, save the side-panel draft to its file before selecting a passage in that book's material.
+[Watch the read-only exchange](https://yohanchen1.github.io/novel-studio/?film=studio&lang=en&step=7) · [Check the edit target](https://yohanchen1.github.io/novel-studio/?film=studio&lang=en&step=9) · [Compare the proposal](https://yohanchen1.github.io/novel-studio/?film=studio&lang=en&step=11)
 
-**Permissions**　Review applies to edit proposals sent through Studio Bridge. An external agent may have other file, terminal or network privileges. Check those permissions in Agent Client and in the agent itself. Inspect the context preview, session history and attachments. Reference notes and previous conversations may reveal later events. Canceling a request cannot recall content already sent.
+The film uses a local scripted agent. To try a live one, enable Agent Client in a test vault, configure a compatible ACP agent and check the selected agent, account and session. Your provider may charge for requests. You can inspect the target and context without sending a prompt.
+
+| Intent | Action | What to check |
+| --- | --- | --- |
+| Ask a question | Select a rule in a reference and use **Ask AI** or `Alt + Shift + K`. | The assistant opens in read-only mode. Check the quote and any existing attachments before sending. |
+| Edit a sentence | Select “The white mark was underwater.” in chapter two and use **Targeted edit** or `Alt + K`. | Check the target, then send “Give the line movement. Keep the water level.” Use **Review replacement** on a plain reply, or review the proposal from a [connected Bridge](#connect-to-the-open-book). |
+| Work outside the draft | Choose a passage in the expanded reader, a component in the workbench or a saved note from the book. | Editing depends on the target. A selection outside the book can be quoted. Save pending note drafts before targeting them. |
+| Start a conversation | Run **Open writing assistant** in the command palette. | Verify the active book. Invoking the assistant does not send a message. |
+
+Reject a suggestion and check that the original is intact. After accepting a replacement use **Review undo** to compare it with the last version. If the file or selected text has changed, read it again and choose a fresh target. A warning about a missing quote means a `novel_memory` entry still needs checking. Editing the body leaves the saved quote alone.
+
+**Permissions**　Novel Studio reviews proposals sent through the Bridge and replies you choose to apply. An external agent may have other file, terminal or network privileges. Check those permissions in Agent Client and in the agent itself. Inspect the context preview, session history and attachments. Reference notes and previous conversations may reveal later events. Canceling a request cannot recall content already sent.
 
 [Prompt construction](./plugin/src/prompt.js) · [Target scope](./plugin/src/targets.js) · [Review flow](./plugin/src/review.js)
 
@@ -72,6 +79,17 @@ For a client that uses an `mcpServers` block, replace both example paths with ab
 Restart that client and call `studio_get_state`. A tool-capable agent can read an active selection with `studio_target_read` and propose a replacement with `studio_target_patch`. Only `applied` confirms the change. After a timeout, check the review window and revision history before retrying.
 
 If the client cannot connect, verify that Obsidian is running, that the plugin has reloaded and that the client process received the environment variable. To stop the server, turn off the setting and reload. [Tools](./bridge/tools.js) · [Local server](./plugin/src/bridge.js)
+
+### Propose a writing layout
+
+Open a chapter in immersive writing, leave focus mode, clear any selected edit target and enable proposals. Choose **Arrange panels** to draft the request. This mode limits Bridge tools to reading the panel list and proposing one layout. Ask the agent to put Chapters above Story memory on the left and References on the right. It can call `studio_get_state` for `projectId` and `writingSpace.available`, then pass those exact panel IDs in `left`, `right` or `float` arrays to `studio_space_arrange`. For a CLI client, replace `BOOK_ID` with the returned ID.
+
+```sh
+node bridge/ns.js state --json
+node bridge/ns.js space-arrange --project BOOK_ID --left chapters,globalMemory --right widget:作品相关
+```
+
+The example uses the built-in reference panel's stable ID, including in the English interface. Each panel can appear once. Notes and unlisted panels stay open. The layout tool does not accept file paths. The writer sees a diagram and can reject the change. If the book or layout changes during review, request a fresh preview. **Layouts → Restore previous layout** restores the preceding arrangement.
 
 ## Rust engine
 

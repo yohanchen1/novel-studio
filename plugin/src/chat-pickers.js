@@ -210,6 +210,14 @@ function commands(a) {
     items.push({title:tr('引用资料'),detail:tr('插入本书资料或记忆'),group:tr('工作室'),glyph:'at-sign',run:()=>refs(a)});
     items.push({title:tr('修改记录'),group:tr('工作室'),glyph:'history',run:()=>a.v.review.history()});
   }
+  const space=a.v.writer.space;
+  if (space?.active) {
+    const group=tr('我的布局');
+    items.push({title:tr('在写作页添加面板'),group,glyph:'panels-top-left',run:()=>space.picker()});
+    for (const saved of space.state.groups) items.push({title:saved.name,group,glyph:'layout-dashboard',
+      detail:tr('切换组合'),run:()=>space.switchLayout(saved.layout)});
+    if (space.previous) items.push({title:tr('还原上次布局'),group,glyph:'undo-2',run:()=>space.switchLayout(space.previous)});
+  }
   for (const cmd of a.channel.commands || []) {
     if (!cmd.name) continue;
     const name='/'+cmd.name.replace(/^\//,'');

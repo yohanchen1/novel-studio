@@ -110,6 +110,6 @@ Removing a record and reindexing removes it from the reconstructed history. Clos
 - **Search finds a file but memory is empty.** Check list indentation, nonempty `text`, the chapter number, active filters and cutoff. The file must be inside this book.
 - **Two locations appear at once.** Check the exact person and subject. “Duty station” and “Location” are distinct. Local mode does not merge aliases automatically.
 - **Include evidence in a prompt.** Use the star beside a record. Check the context before sending. Whole-book views, attachments and reference notes may reveal later events.
-- **Move to another device.** Copy the book folder and add it on the new device. See [backup locations](../README.en.md#data-and-backups) for layouts, component notes, drafts and local sessions.
+- **Move to another device.** Copy the book folder and add it on the new device. See [backup locations](./guide.en.md#data-and-backups) for layouts, component notes, drafts and local sessions.
 
 The optional Rust engine uses a separate SQLite database. It indexes text chunks and maintains structured facts through engine operations. Switching modes does not import frontmatter. See [Integrations](../INTEGRATIONS.en.md), [engine queries](../engine/src/query.rs) and [local index tests](../plugin/test/local-index.test.js).
