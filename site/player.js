@@ -213,7 +213,7 @@ function translate() {
   const em = document.createElement('em');
   em.textContent = words.question[1];
   byId('question').replaceChildren(words.question[0], em);
-  byId('home').href = project + (en ? '/blob/main/README.en.md' : '#readme');
+  byId('home').href = project + (en ? '/blob/main/README.md' : '#readme');
   byId('sample').href = project + '/releases/download/3.6.0/sample-book' + (en ? '-en' : '') + '.zip';
   byId('transcript').href = project + '/blob/main/docs/film' + (en ? '.en' : '') + '.md#' + film;
   byId('download').href = file();

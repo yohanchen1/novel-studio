@@ -1,4 +1,4 @@
-[← Novel Studio](./README.en.md) · [简体中文](./INTEGRATIONS.md) · [Story memory](./docs/memory.en.md)
+[← Novel Studio](./README.md) · [简体中文](./INTEGRATIONS.md) · [Story memory](./docs/memory.en.md)
 
 # Optional integrations
 

@@ -1,4 +1,4 @@
-[Novel Studio](../README.en.md) · [简体中文](./guide.md)
+[Novel Studio](../README.md) · [简体中文](./guide.md)
 
 # Writing with Novel Studio
 

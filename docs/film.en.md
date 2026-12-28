@@ -1,4 +1,4 @@
-[← Back to Novel Studio](../README.en.md) · [简体中文](./film.md)
+[← Back to Novel Studio](../README.md) · [简体中文](./film.md)
 
 # Two ways to explore Novel Studio
 

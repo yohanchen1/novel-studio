@@ -1,4 +1,4 @@
-[← Novel Studio](../README.en.md) · [简体中文](./memory.md) · [Sample files](../demo/Tideglass)
+[← Novel Studio](../README.md) · [简体中文](./memory.md) · [Sample files](../demo/Tideglass)
 
 # How a fact survives a chapter change
 

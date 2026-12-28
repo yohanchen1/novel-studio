@@ -1,4 +1,4 @@
-[← Novel Studio](./README.en.md) · [简体中文](./DEVELOPMENT.md) · [Integrations](./INTEGRATIONS.en.md)
+[← Novel Studio](./README.md) · [简体中文](./DEVELOPMENT.md) · [Integrations](./INTEGRATIONS.en.md)
 
 # Build and debug
 
