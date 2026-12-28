@@ -2,9 +2,9 @@
 
 在 Obsidian 里写长篇小说。正文留在中间，章节目录、人物记忆和设定笔记可以拖到两侧，也可以浮在纸面上。每本书都能保存几套布局。
 
-[下载插件](https://github.com/yohanchen1/novel-studio/releases/download/3.6.0/novel-studio-3.6.0.zip) · [下载样书](https://github.com/yohanchen1/novel-studio/releases/download/3.6.0/sample-book.zip) · [看演示](https://yohanchen1.github.io/novel-studio/?film=studio&lang=zh) · [English](./README.en.md)
+[下载插件](https://github.com/yohanchen1/novel-studio/releases/download/3.6.0/novel-studio-3.6.0.zip) · [下载样书](https://github.com/yohanchen1/novel-studio/releases/download/3.6.0/sample-book.zip) · [看完整视频 · 48 秒](https://yohanchen1.github.io/novel-studio/?film=studio&lang=zh) · [English](./README.en.md)
 
-![《潮汐温室》第二章。左边是目录和全局记忆，右边是作品资料，潮汐钟笔记浮在正文旁](./media/desk.zh.webp)
+[![把章节目录拖到左栏，将全局记忆放在下方，再把设定笔记拖成浮窗。点击播放完整视频。](./media/arrange.zh.webp)](https://yohanchen1.github.io/novel-studio/?film=studio&lang=zh)
 
 ## 在写作页摆好手边的东西
 
@@ -23,6 +23,8 @@
 默认模式会读取 Markdown 文件开头的 `novel_memory` 记录。事件逐条保留，人物状态、关系和认知按人物与主题取截至所选章节的最新记录。换电脑后，带着原稿和笔记就能重建索引。[看两章的记录和原文](./docs/memory.md)
 
 ## 问一段，改一句
+
+[![选中设定问 AI，再指定正文中的一句话，审阅修改。点击观看这一段。](./media/assist.zh.webp)](https://yohanchen1.github.io/novel-studio/?film=studio&lang=zh&t=23.22)
 
 选中正文或笔记里的文字，按 `Alt + Shift + K` 只读提问。要改一句话，选中它，按 `Alt + K` 指定目标。对照原句和建议稿，可以再改、拒绝或接受。接受后也能在助手里选择「审阅撤销」。
 

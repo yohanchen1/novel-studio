@@ -2,9 +2,9 @@
 
 Write a novel in Obsidian. Keep the draft in the middle, drag a chapter list to one side and float a note over the page. Save the arrangement for this book.
 
-[Download the plugin](https://github.com/yohanchen1/novel-studio/releases/download/3.6.0/novel-studio-3.6.0.zip) · [Sample book](https://github.com/yohanchen1/novel-studio/releases/download/3.6.0/sample-book-en.zip) · [Watch the demo](https://yohanchen1.github.io/novel-studio/?film=studio&lang=en) · [简体中文](./README.md)
+[Download the plugin](https://github.com/yohanchen1/novel-studio/releases/download/3.6.0/novel-studio-3.6.0.zip) · [Sample book](https://github.com/yohanchen1/novel-studio/releases/download/3.6.0/sample-book-en.zip) · [Watch the full video · 48s](https://yohanchen1.github.io/novel-studio/?film=studio&lang=en) · [简体中文](./README.md)
 
-![Chapter two of Tideglass with the chapter list, story memory, references and a floating note](./media/desk.en.webp)
+[![Drag the chapter list to the left, dock Story memory below it and resize a floating note. Play the full video.](./media/arrange.en.webp)](https://yohanchen1.github.io/novel-studio/?film=studio&lang=en)
 
 ## Set up the page
 
@@ -21,6 +21,8 @@ In [Tideglass](./demo/Tideglass/Chapters), Cen Lu hears three knocks. In chapter
 The local index reads the `novel_memory` entries you keep in your Markdown files. Events accumulate. For a character’s state, relationships and beliefs, the plugin shows the latest entry up to the chosen chapter. The sample marks Cen Lu’s guess as a misunderstanding. [See the records and their source passages](./docs/memory.en.md).
 
 ## Ask about a note or revise a line
+
+[![Select a passage, ask AI about it and review a proposed edit. Watch this part of the demo.](./media/assist.en.webp)](https://yohanchen1.github.io/novel-studio/?film=studio&lang=en&t=23.22)
 
 Select a passage in the draft or a note and press `Alt + Shift + K` to ask a read-only question. For a change, select the sentence and press `Alt + K`. Check the target, then compare the proposed wording with the original. You can edit it, reject it or accept it and later use **Review undo**.
 
