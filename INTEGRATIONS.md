@@ -129,3 +129,16 @@ node bench/agent/memory-example.cjs
 最后一条命令需要同目录下的 UTF-8 文件 `params.json`，内容如 `{"project":"REPLACE_WITH_PROJECT_ID","at":1}`，用上一步的作品 ID 替换占位值。`ops` 列出 `entity_add`、`state_add`、`event_add`、`relation_add` 与 `belief_add` 等操作的参数。直接调用这些操作会修改数据库。
 
 [分段与索引](./engine/src/ingest.rs)把稿件和资料切成片段，全文检索支持 FTS5 和 BM25 排序。[查询代码](./engine/src/query.rs)先限定章号，再按章号、故事顺序及记录编号选取最新值。单个记忆快照最多包含 1,000 条事件。请保留作品和数据库的独立备份。
+
+## 桌面权限
+
+Novel Studio 仅支持桌面端。审核与用户可以核对 Node.js API 的确切用途：
+
+| API | 用途 | 触发时机 |
+| --- | --- | --- |
+| `fs` | 修改快照、会话记录、桥接令牌文件、作品目录的路径校验 | 由你的操作触发（接受修改、添加作品、启动桥接） |
+| `child_process`（`execFile`） | 启动可选的 Rust 记忆引擎 | 仅在设置里填写了记忆引擎路径时；不拼接任何 shell 字符串 |
+
+- 每次读写前都会校验路径必须位于知识库根目录与当前作品目录之内。
+- 未设置引擎路径时不会启动任何外部进程，记忆功能完全由内置本地索引完成。
+- 插件本身不发起任何网络请求。对话上下文只发往你自己配置的 ACP 助手。

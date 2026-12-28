@@ -129,3 +129,16 @@ The plugin sets `NOVEL_MEMORY_DB` to `memory.sqlite` in the plugin directory. Se
 For the last command create a UTF-8 file named `params.json` in the current directory containing `{"project":"REPLACE_WITH_PROJECT_ID","at":1}`. Use an ID returned by `project_list`. The `ops` command lists the arguments for `entity_add`, `state_add`, `event_add`, `relation_add` and `belief_add`. Calling those operations directly changes the database.
 
 [Ingestion](./engine/src/ingest.rs) splits manuscripts and notes into chunks. Full-text search uses FTS5 with BM25 ranking. [Queries](./engine/src/query.rs) filter by chapter before selecting the latest eligible values by chapter, story order and row ID. A single memory snapshot includes at most 1,000 events. Keep separate backups of the book and database.
+
+## Desktop permissions
+
+Novel Studio is desktop-only. Reviewers and users can check exactly where Node.js APIs are used:
+
+| API | Used for | When it runs |
+| --- | --- | --- |
+| `fs` | revision snapshots, session transcripts, bridge token file, path validation for book folders | on your own actions (accept an edit, add a book, start the bridge) |
+| `child_process` (`execFile`) | launching the optional Rust memory engine | only when a memory engine path is set in the settings; no shell string is built |
+
+- Every path is validated against the vault root and the active book folder before it is read or written.
+- With no engine path set, no external process is ever started and all memory work runs in the built-in local index.
+- No network requests are made by the plugin itself. Chat context is sent only to the ACP agent you configure.

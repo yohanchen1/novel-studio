@@ -1,5 +1,7 @@
 # Novel Studio
 
+A writing workspace for novelists in Obsidian: a dockable writing page, per-book layouts, and story memory that answers "what did this character know at this point?" with quotes back to your Markdown. An optional assistant proposes edits and panel arrangements that you review before anything is written.
+
 Write a novel in Obsidian. Keep the draft in the middle, drag a chapter list to one side and float a note over the page. Save the arrangement for this book.
 
 [Download the plugin](https://github.com/yohanchen1/novel-studio/releases/download/3.6.0/novel-studio-3.6.0.zip) · [Sample book](https://github.com/yohanchen1/novel-studio/releases/download/3.6.0/sample-book-en.zip) · [Watch the full video · 48s](https://yohanchen1.github.io/novel-studio/?film=studio&lang=en) · [简体中文](./README.md)
@@ -28,7 +30,7 @@ Select a passage in the draft or a note and press `Alt + Shift + K` to ask a rea
 
 Writing, browsing notes and checking story memory work offline. Chat requires Agent Client and a compatible ACP agent. The agent receives the context you send. To let it propose a panel arrangement, connect Studio Bridge and choose **Arrange panels**. [Assistant setup and permissions](./INTEGRATIONS.en.md).
 
-## Install
+## Installation
 
 Requires Obsidian Desktop 1.5.0 or later.
 
@@ -37,3 +39,19 @@ Requires Obsidian Desktop 1.5.0 or later.
 3. Run **Open Novel Studio workspace**. Choose **Add book → Add existing book** and select a folder in your vault. To try the sample, extract it at the vault root and enter `Tideglass`.
 
 [Installation, shortcuts and backups](./docs/guide.en.md) · [Build and test](./DEVELOPMENT.en.md) · [MIT license](./LICENSE)
+## Usage
+
+1. Open the writing view and pick panels under **Panels & notes**. Drag a panel by its title to dock it or float it over the draft.
+2. Save the arrangement under **Layouts**. Press `F8` to hide or restore the panels.
+3. Open **Story memory** to search records and set the chapter cutoff.
+4. Chat needs Agent Client and a compatible ACP agent. Without them, writing, browsing notes and story memory still work offline.
+
+## Desktop permissions
+
+The plugin is desktop-only because it uses Node.js `fs` and `child_process` for local work:
+
+- **Filesystem (`fs`)** — read and write inside your vault and the plugin's own data folder (revision snapshots, session transcripts, bridge token file). It validates paths so files stay inside the vault and the active book.
+- **Process launch (`child_process`)** — only when you set an optional Rust memory engine path in the settings. The engine binary is launched with `execFile` and a fixed argument list, never a shell string. With no engine path set, nothing is launched.
+
+Nothing is sent to a server. Chat context goes only to the ACP agent you configure.
+

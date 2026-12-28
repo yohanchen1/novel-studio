@@ -1,5 +1,47 @@
 # Novel Studio
 
+Write a novel in Obsidian. Keep the draft in the middle, drag a chapter list to one side and float a note over the page. Save the arrangement for this book.
+
+[Download the plugin](https://github.com/yohanchen1/novel-studio/releases/download/3.6.0/novel-studio-3.6.0.zip) · [Sample book](https://github.com/yohanchen1/novel-studio/releases/download/3.6.0/sample-book-en.zip) · [Watch the full video · 48s](https://yohanchen1.github.io/novel-studio/?film=studio&lang=en) · [简体中文](#novel-studio-1)
+
+## What it does
+
+- **Writing page** — dock chapter list, story memory and notes to either side, or float a note over the draft. Each book saves its own layouts.
+- **Story memory** — query characters, events, relationships and beliefs through any chapter, with quotes back to the source Markdown.
+- **Assistant** — select a passage and ask a read-only question (`Alt + Shift + K`), or select a sentence and propose an edit (`Alt + K`). You review every change before it is written.
+
+## Installation
+
+Requires Obsidian Desktop 1.5.0 or later.
+
+1. Extract the plugin ZIP. Put the `novel-studio` folder in `.obsidian/plugins/` inside your vault.
+2. Reload Obsidian and enable **Novel Studio** under **Settings → Community plugins**. Pick English or Simplified Chinese in the plugin settings.
+3. Run **Open Novel Studio workspace** from the command palette. Choose **Add book → Add existing book** and select a folder in your vault. To try the sample, extract it at the vault root and enter `Tideglass`.
+
+## Usage
+
+1. Open the writing view and pick panels under **Panels & notes**. Drag a panel by its title to dock or float it.
+2. Save the arrangement under **Layouts**. Press `F8` to hide or restore the panels.
+3. Open **Story memory** to search records and set the chapter cutoff.
+4. Chat needs Agent Client and a compatible ACP agent. Without them, writing, browsing notes and story memory still work offline.
+
+## Desktop permissions
+
+The plugin is desktop-only because it uses Node.js `fs` and `child_process` for local work:
+
+- **Filesystem (`fs`)** — read and write inside your vault and the plugin's own data folder (revision snapshots, session transcripts, bridge token file). It validates paths so files stay inside the vault and the active book.
+- **Process launch (`child_process`)** — only when you set an optional Rust memory engine path in the settings. The engine binary is launched with `execFile` and a fixed argument list, never a shell string. With no engine path set, nothing is launched.
+
+Nothing is sent to a server. Chat context goes only to the ACP agent you configure.
+
+## Documentation
+
+[Installation, shortcuts and backups](./docs/guide.en.md) · [Assistant setup and permissions](./INTEGRATIONS.en.md) · [Build and test](./DEVELOPMENT.en.md) · [MIT license](./LICENSE)
+
+---
+
+# Novel Studio（简体中文）
+
 在 Obsidian 里写长篇小说。正文留在中间，章节目录、人物记忆和设定笔记可以拖到两侧，也可以浮在纸面上。每本书都能保存几套布局。
 
 [下载插件](https://github.com/yohanchen1/novel-studio/releases/download/3.6.0/novel-studio-3.6.0.zip) · [下载样书](https://github.com/yohanchen1/novel-studio/releases/download/3.6.0/sample-book.zip) · [看完整视频 · 48 秒](https://yohanchen1.github.io/novel-studio/?film=studio&lang=zh) · [English](./README.en.md)
