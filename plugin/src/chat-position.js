@@ -34,6 +34,7 @@ function fab(a,parent,writing=false) {
 }
 function place(a) {
   const v=a.v, box=a.panel, writer=v.writer, settings=v.settings.assistantPanel;
+  v.doc.body.classList.toggle('ns-agent-open', !!box && !box.hidden);
   const win=v.doc.defaultView;
   const width=win.innerWidth, height=win.innerHeight;
   const frame=writer.active?{x:0,y:54,width,height:height-54}:

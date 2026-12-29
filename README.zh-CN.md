@@ -4,7 +4,7 @@
 
 在 Obsidian 里写长篇小说。正文留在中间，章节目录、人物记忆和设定笔记可以拖到两侧，也可以浮在纸面上。每本书都能保存几套布局。
 
-[下载插件](https://github.com/yohanchen1/novel-studio/releases/download/3.6.0/novel-studio-3.6.0.zip) · [下载样书](https://github.com/yohanchen1/novel-studio/releases/download/3.6.0/sample-book.zip) · [看完整视频（48 秒）](https://yohanchen1.github.io/novel-studio/?film=studio&lang=zh)
+[下载插件](https://github.com/yohanchen1/novel-studio/releases/download/3.6.1/novel-studio-3.6.1.zip) · [下载样书](https://github.com/yohanchen1/novel-studio/releases/download/3.6.1/sample-book.zip) · [看完整视频（48 秒）](https://yohanchen1.github.io/novel-studio/?film=studio&lang=zh)
 
 [![把章节目录拖到左栏，将全局记忆放在下方，再把设定笔记拖成浮窗。点击播放完整视频。](./media/arrange.zh.webp)](https://yohanchen1.github.io/novel-studio/?film=studio&lang=zh)
 
@@ -48,6 +48,8 @@
 
 ## 使用
 
+在 **设置 → Novel Studio** 中切换中英文、预览主题、调整排版与侧栏宽度，并查看当前记忆模式。外部引擎的改动在重载插件后生效。
+
 1. 在命令面板运行 **打开 Novel Studio 创作空间**，选 **添加作品 → 添加已有作品**，填入作品文件夹。试用样书时，解压到知识库根目录，填 `潮汐温室`。
 2. 在 **组件与笔记** 里挑面板，按住标题拖到左栏、右栏或正文上方。
 3. 在 **布局** 菜单保存当前摆放；按 `F8` 收起或恢复面板。
@@ -58,8 +60,8 @@
 
 插件仅支持桌面端，本地功能用到了 Node.js 的 `fs` 和 `child_process`：
 
-- **文件系统（`fs`）** — 只读写你的知识库和插件自身的数据目录（修改快照、会话记录、桥接令牌文件），并在读写前校验路径，确保文件始终位于知识库和当前作品之内。
-- **进程启动（`child_process`）** — 仅当你在设置里填写了可选的 Rust 记忆引擎路径时才会用到。引擎用 `execFile` 加固定参数列表启动，不拼接任何 shell 字符串；未设置引擎路径时不会启动任何外部进程。
+- **文件系统（`fs`）** — 编辑前校验文件位置，稿件通过 Obsidian 的知识库接口读写。修改记录和会话保存在插件目录中。启用 Studio Bridge 后，服务只监听本机回环地址，连接文件保存在插件目录。
+- **进程启动（`child_process`）** — 内置索引在 Obsidian 中运行。配置外部 Rust 引擎后，插件通过 `execFile` 传入独立参数启动引擎。每次调用在系统临时目录写入 JSON 请求，结束时尝试删除。引擎使用插件目录下的 `memory.sqlite`。
 
 Novel Studio 本身不发起任何网络请求，也不发送遥测数据。对话时只会把你选定的上下文交给你自己配置的 ACP 助手。
 

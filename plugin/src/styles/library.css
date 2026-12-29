@@ -42,7 +42,7 @@
 .ns-root .ns-button.ns-breadcrumb { padding:0; color:var(--ns-dim); font-weight:450; }
 .ns-root .ns-top .ns-breadcrumb .ns-icon { display:none; }
 .ns-root .ns-crumb { font-size:13px; font-weight:550; color:var(--ns-text); }
-.ns-root .ns-compact, .ns-root .ns-compact-tabs { display:none !important; }
+.ns-root .ns-top button.ns-button.ns-compact, .ns-root .ns-compact-tabs { display:none; }
 .ns-root .ns-page {
   --pad:clamp(32px,5cqi,86px); flex:1 1 auto; position:relative; min-height:0; width:100%; overflow-y:auto; overflow-x:hidden;
   padding:clamp(28px,3.3cqi,48px) max(var(--pad), (100% - 1110px) / 2) 90px; scrollbar-width:thin; scrollbar-color:var(--scrollbar-thumb-bg) transparent;
@@ -128,8 +128,8 @@
 @container studio (max-width:1119px) {
   .ns-root .ns-shell { grid-template-columns:1fr; }
   .ns-root .ns-rail { display:none; }
-  .ns-root .ns-top .ns-compact, .ns-root .ns-top .ns-breadcrumb .ns-icon { display:inline-flex !important; }
-  .ns-root .ns-main .ns-compact-tabs { display:flex !important; gap:4px; padding:8px 3cqi; border-bottom:1px solid var(--ns-line); }
+  .ns-root .ns-top button.ns-button.ns-compact, .ns-root .ns-top .ns-breadcrumb .ns-icon { display:inline-flex; }
+  .ns-root .ns-main .ns-compact-tabs { display:flex; gap:4px; padding:8px 3cqi; border-bottom:1px solid var(--ns-line); }
   .ns-root .ns-compact-tabs .ns-nav-item { flex:1; padding:0 8px; }
 }
 @container main (max-width:820px) {
@@ -155,7 +155,7 @@
   .ns-root .ns-top .ns-crumb { max-width:74px; }
   .ns-root .ns-page { --pad:13px; }
   .ns-root .ns-compact-tabs .ns-nav-item .ns-icon, .ns-root .ns-top .ns-breadcrumb .ns-icon,
-  .ns-root .ns-feature .ns-feature-secondary, .ns-root .ns-library-tools .ns-section, .ns-root .ns-library-tools .ns-space { display:none !important; }
+  .ns-root .ns-feature .ns-feature-secondary, .ns-root .ns-library-tools .ns-section, .ns-root .ns-library-tools .ns-space { display:none; }
   .ns-root .ns-compact-tabs .ns-nav-item { padding:0 3px; height:30px; font-size:12px; }
   .ns-root .ns-feature { min-height:176px; padding:18px; }
   .ns-root .ns-feature-title { font-size:25px; }
@@ -173,7 +173,7 @@
 @container main (max-width:345px) {
   .ns-root .ns-top .ns-breadcrumb .ns-label, .ns-root .ns-top .ns-crumb, .ns-root .ns-top>.ns-icon,
   .ns-root .ns-page-heading .ns-number { display:none; }
-  .ns-root .ns-top .ns-breadcrumb .ns-icon { display:flex !important; }
+  .ns-root .ns-top .ns-breadcrumb .ns-icon { display:flex; }
   .ns-root .ns-books { grid-template-columns:1fr; gap:4px; }
   .ns-root .ns-books .ns-book .ns-button.ns-book-open { display:flex; gap:11px; align-items:center; justify-content:flex-start; padding:8px 20px 8px 0; }
   .ns-root .ns-books .ns-book .ns-cover { width:44px; flex-shrink:0; aspect-ratio:.78; border-radius:3px; }

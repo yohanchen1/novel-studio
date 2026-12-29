@@ -136,9 +136,9 @@ Novel Studio is desktop-only. Reviewers and users can check exactly where Node.j
 
 | API | Used for | When it runs |
 | --- | --- | --- |
-| `fs` | revision snapshots, session transcripts, bridge token file, path validation for book folders | on your own actions (accept an edit, add a book, start the bridge) |
+| `fs` | File location checks, revision history, chat transcripts, bridge connection file and temporary engine requests | During file checks, history and session access, bridge startup and optional engine calls |
 | `child_process` (`execFile`) | launching the optional Rust memory engine | only when a memory engine path is set in the settings; no shell string is built |
 
-- Every path is validated against the vault root and the active book folder before it is read or written.
+Before an edit, the plugin checks the actual file path against the vault and the relevant book or explicitly opened note. The optional engine reads a temporary JSON request in the system temp directory. The plugin attempts to delete this file after each call.
 - With no engine path set, no external process is ever started and all memory work runs in the built-in local index.
 - No network requests are made by the plugin itself. Chat context is sent only to the ACP agent you configure.

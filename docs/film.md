@@ -1,4 +1,4 @@
-[← 返回中文首页](../README.md)　·　[English](./film.en.md)
+[← 返回中文首页](../README.zh-CN.md)　·　[English](./film.en.md)
 
 # 两支短片，跟着同一条线索写
 
@@ -73,7 +73,7 @@
 
 [![月下的玻璃温室和潮汐钟，点击播放短片](../media/cover.zh.webp)](https://yohanchen1.github.io/novel-studio/?film=story&lang=zh)
 
-[中文短片 MP4](https://yohanchen1.github.io/novel-studio/media/demo.mp4) · [中文字幕 VTT](../media/demo.zh.vtt) · [English MP4](https://yohanchen1.github.io/novel-studio/media/demo.en.mp4) · [样书 ZIP](https://github.com/yohanchen1/novel-studio/releases/download/3.6.0/sample-book.zip)
+[中文短片 MP4](https://yohanchen1.github.io/novel-studio/media/demo.mp4) · [中文字幕 VTT](../media/demo.zh.vtt) · [English MP4](https://yohanchen1.github.io/novel-studio/media/demo.en.mp4) · [样书 ZIP](https://github.com/yohanchen1/novel-studio/releases/download/3.6.1/sample-book.zip)
 
 40 秒 · 1920 × 1080 · 30 帧/秒 · 原创配乐与音效，无旁白
 

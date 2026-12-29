@@ -1,5 +1,5 @@
 /* Shared typography and controls are scoped to the studio, including dialogs. */
-.ns-host.view-content { padding:0 !important; overflow:hidden; }
+body .ns-host.view-content { padding:0; overflow:hidden; }
 .ns-surface, body.ns-immersive-mode .ns-writing-leaf {
   --ns-bg:var(--ns-user-bg,#121619);
   --ns-rail:var(--ns-user-bg2,#181e21);
@@ -39,6 +39,12 @@
 }
 .ns-surface :is(h1,h2,h3)::before, .ns-surface :is(h1,h2,h3)::after { display:none; }
 .ns-surface[hidden], .ns-surface [hidden] { display:none !important; }
+@supports not (scrollbar-width:thin) {
+  .ns-surface ::-webkit-scrollbar, body.ns-immersive-mode .ns-writing-leaf ::-webkit-scrollbar { width:8px; height:8px; }
+  .ns-surface ::-webkit-scrollbar-thumb, body.ns-immersive-mode .ns-writing-leaf ::-webkit-scrollbar-thumb {
+    background:var(--scrollbar-thumb-bg, #8886); border-radius:8px;
+  }
+}
 .ns-surface ::selection { background:color-mix(in srgb,var(--ns-accent) 31%,transparent); }
 .ns-surface :is(input,textarea,select,button) { font-family:var(--ns-font); letter-spacing:0; margin:0; }
 .ns-surface button.ns-button {
@@ -115,7 +121,7 @@
 .ns-surface .is-busy svg { animation:ns-turn 1.2s linear infinite; }
 @keyframes ns-turn { to { transform:rotate(360deg); } }
 @media (prefers-reduced-motion:reduce) {
-  .ns-surface *, .ns-surface *::before, .ns-surface *::after { animation:none !important; transition:none !important; scroll-behavior:auto !important; }
+  body .ns-surface *, body .ns-surface *::before, body .ns-surface *::after { animation:none; transition:none; scroll-behavior:auto; }
 }
 /* Obsidian 弹窗必须高于工作室写作层（.ns-native-imm z=90）与助手面板（z=1200） */
 body .modal-container { z-index: 3000; }

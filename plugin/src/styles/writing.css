@@ -25,45 +25,45 @@ body.ns-immersive-mode {
   --ns-ink:var(--ns-user-text, #f2f1e9);
 }
 body.ns-immersive-mode :is(.titlebar,.workspace-ribbon,.status-bar,.mod-left-split,.mod-right-split,.workspace-tab-header-container),
-body.ns-immersive-mode .mod-root :is(.workspace-tabs,.workspace-split):not(:has(.ns-writing-leaf)),
+body.ns-immersive-mode .mod-root :is(.workspace-tabs,.workspace-split):not(.ns-writing-path),
 body.ns-immersive-mode .ns-writing-leaf :is(.view-header,.inline-title,.metadata-container,.editingToolbarModalBar,.cm-gutters),
 body.ns-immersive-mode .editingToolbarModalBar { display:none !important; }
 body.ns-immersive-mode :is(.app-container,.horizontal-main-container,.workspace,.mod-root,.mod-root .workspace-tabs,.workspace-tab-container) {
-  margin:0 !important; padding:0 !important; border:0 !important; border-radius:0 !important;
-  background:var(--ns-stage) !important; box-shadow:none !important; height:100% !important; max-height:none !important;
+  margin:0; padding:0; border:0; border-radius:0;
+  background:var(--ns-stage); box-shadow:none; height:100%; max-height:none;
 }
-body.ns-immersive-mode .mod-root :is(.workspace-tabs,.workspace-split):has(.ns-writing-leaf) { flex:1 1 100% !important; width:100% !important; }
+body.ns-immersive-mode .mod-root :is(.workspace-tabs,.workspace-split).ns-writing-path { flex:1 1 100% !important; width:100% !important; }
 body.ns-immersive-mode .ns-writing-leaf :is(.workspace-leaf-content,.view-content,.markdown-source-view.mod-cm6,.cm-editor,.cm-scroller) {
   --background-primary:var(--ns-stage); --background-secondary:var(--ns-stage); --text-normal:var(--ns-ink);
   --file-line-width:var(--ns-write-width); --font-text-size:var(--ns-write-size);
   --line-height-normal:var(--ns-write-leading); --file-margins:0;
-  border:0 !important; border-radius:0 !important; box-shadow:none !important; background:var(--ns-stage) !important; color:var(--ns-ink) !important;
+  border:0; border-radius:0; box-shadow:none; background:var(--ns-stage); color:var(--ns-ink);
 }
 body.ns-immersive-mode .ns-writing-leaf .view-content {
   padding:var(--ns-write-top) var(--ns-write-right) 0 var(--ns-write-left) !important;
-  height:100% !important; width:100% !important; box-sizing:border-box !important;
+  height:100%; width:100%; box-sizing:border-box;
 }
 body.ns-immersive-mode .ns-writing-leaf .markdown-source-view.mod-cm6 .cm-scroller {
-  padding:0 clamp(18px,4vw,72px) !important; overflow-y:auto !important; overscroll-behavior:contain; scrollbar-width:thin;
-  scrollbar-color:color-mix(in srgb,var(--ns-ink) 22%,transparent) transparent !important;
+  padding:0 clamp(18px,4vw,72px); overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin;
+  scrollbar-color:color-mix(in srgb,var(--ns-ink) 22%,transparent) transparent;
 }
 body.ns-immersive-mode .ns-writing-leaf .cm-sizer {
   box-sizing:border-box; width:100% !important; max-width:var(--ns-write-width) !important;
-  padding-top:clamp(30px,6vh,80px) !important; margin:0 auto !important;
+  padding-top:clamp(30px,6vh,80px); margin:0 auto;
 }
-body.ns-immersive-mode .ns-writing-leaf .cm-contentContainer { max-width:none !important; width:100% !important; }
+body.ns-immersive-mode .ns-writing-leaf .cm-contentContainer { max-width:none; width:100%; }
 body.ns-immersive-mode .ns-writing-leaf .cm-content {
-  font:400 var(--ns-write-size)/var(--ns-write-leading) var(--ns-write-font) !important;
-  color:var(--ns-ink) !important; caret-color:var(--ns-accent) !important; padding-bottom:40vh !important;
-  max-width:none !important; margin:0 !important; text-align:start; letter-spacing:.02em;
+  font:400 var(--ns-write-size)/var(--ns-write-leading) var(--ns-write-font);
+  color:var(--ns-ink); caret-color:var(--ns-accent); padding-bottom:40vh;
+  max-width:none; margin:0; text-align:start; letter-spacing:.02em;
 }
 body.ns-immersive-mode .ns-writing-leaf .cm-content .cm-line {
-  font-family:var(--ns-write-font) !important; color:var(--ns-ink) !important;
-  font-size:var(--ns-write-size) !important; line-height:var(--ns-write-leading) !important;
-  background:transparent !important; box-shadow:none !important; border:0 !important; transition:opacity .2s;
+  font-family:var(--ns-write-font); color:var(--ns-ink);
+  font-size:var(--ns-write-size); line-height:var(--ns-write-leading);
+  background:transparent; box-shadow:none; border:0; transition:opacity .2s;
 }
-body.ns-immersive-mode .ns-writing-leaf .cm-content :is(.HyperMD-header,.cm-header) { font-weight:650 !important; font-family:var(--ns-title) !important; color:var(--ns-text) !important; }
-body.ns-immersive-mode .ns-writing-leaf .cm-content .cm-header-1 { font-size:1.46em !important; }
+body.ns-immersive-mode .ns-writing-leaf .cm-content :is(.HyperMD-header,.cm-header) { font-weight:650; font-family:var(--ns-title); color:var(--ns-text); }
+body.ns-immersive-mode .ns-writing-leaf .cm-content .cm-header-1 { font-size:1.46em; }
 body.ns-immersive-mode .ns-writing-leaf.ns-fade .cm-content:focus-within .cm-line:not(.cm-active):not(:hover) { opacity:.42; }
 body.ns-immersive-mode .ns-writing-leaf :is(.cm-cursor,.cm-dropCursor) { border-left-color:var(--ns-accent) !important; }
 body.ns-immersive-mode .ns-writing-leaf .cm-selectionBackground { background:color-mix(in srgb,var(--ns-accent) 26%,transparent) !important; }

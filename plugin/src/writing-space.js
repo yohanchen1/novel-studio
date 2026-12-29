@@ -186,6 +186,7 @@ class WritingSpace {
       const {name,list}=this.rails[side];
       name.textContent=tr(lanes[side]);
       name.title=name.textContent+' · '+counts[side];
+      list.classList.toggle('has-other-panels', this.state.items.some(item => item.lane === side && item.kind !== 'chapters'));
       list.style.setProperty('--ns-chapter-count',String(this.v.chapters().length));
     }
     this.quickRows=widgetRows(this.v).filter(r=>r.kind!=='template');

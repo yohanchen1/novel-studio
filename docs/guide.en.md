@@ -4,9 +4,9 @@
 
 ## Get started
 
-1. Download [Novel Studio 3.6.0](https://github.com/yohanchen1/novel-studio/releases/download/3.6.0/novel-studio-3.6.0.zip). Place the enclosed `novel-studio` folder in `.obsidian/plugins/` in a test vault. The `.obsidian/plugins/novel-studio/` directory should directly contain `main.js`, `manifest.json` and `styles.css`.
+1. Download [Novel Studio 3.6.1](https://github.com/yohanchen1/novel-studio/releases/download/3.6.1/novel-studio-3.6.1.zip). Place the enclosed `novel-studio` folder in `.obsidian/plugins/` in a test vault. The `.obsidian/plugins/novel-studio/` directory should directly contain `main.js`, `manifest.json` and `styles.css`.
 2. Reload Obsidian and enable Novel Studio in **Settings → Community plugins**. For English, open **Settings → Novel Studio → 界面语言** and select **English**. The workspace updates immediately. Reload the plugin to update command names and ribbon tooltips.
-3. Extract [Tideglass](https://github.com/yohanchen1/novel-studio/releases/download/3.6.0/sample-book-en.zip) at the root of your test vault. In the command palette, run **Open Novel Studio workspace**. Choose **Add book → Add existing book**, enter `Tideglass` as the book folder and click **Add to library**. The preview should count six Markdown files.
+3. Extract [Tideglass](https://github.com/yohanchen1/novel-studio/releases/download/3.6.1/sample-book-en.zip) at the root of your test vault. In the command palette, run **Open Novel Studio workspace**. Choose **Add book → Add existing book**, enter `Tideglass` as the book folder and click **Add to library**. The preview should count six Markdown files.
 4. Open chapter two, *The Gauge*. In **Story memory**, search for `mallet` with **Whole book · Latest** selected. Cen Lu thinks someone offshore struck the post. Switch to **Through chapter 1** and click **Show quote**. The original sentence mentions three knocks. Who made them?
 5. Open **References → Worldbuilding → Tide Clock**. Three strikes mean the water has reached the white mark. Read the first paragraph of chapter two again. Where is that mark now? Press `F8` to hide the panels and write the next line.
 
@@ -120,6 +120,6 @@ Check whether focus mode is on. Use **References** in the top bar or check **Sto
 
 </details>
 
-[Release & checksums](https://github.com/yohanchen1/novel-studio/releases/tag/3.6.0) · [Build, test and render](../DEVELOPMENT.en.md) · [Report an issue](https://github.com/yohanchen1/novel-studio/issues/new) · [MIT](../LICENSE) · [Third-party notices](../THIRD_PARTY_NOTICES.txt)
+[Release & checksums](https://github.com/yohanchen1/novel-studio/releases/tag/3.6.1) · [Build, test and render](../DEVELOPMENT.en.md) · [Report an issue](https://github.com/yohanchen1/novel-studio/issues/new) · [MIT](../LICENSE) · [Third-party notices](../THIRD_PARTY_NOTICES.txt)
 
 For bug reports, include the plugin and Obsidian versions, operating system, reproduction steps and a fictional example. Please keep manuscripts, chats and connection credentials private.

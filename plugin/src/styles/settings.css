@@ -1,0 +1,104 @@
+.ns-settings {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  color: var(--text-normal);
+  container-type: inline-size;
+}
+.ns-settings-head, .ns-settings-shortcuts > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.ns-settings-head { font-weight: var(--font-medium); }
+.ns-settings-switch {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  border-radius: var(--radius-m);
+  background: var(--background-secondary);
+}
+.ns-settings-switch button {
+  height: auto;
+  min-height: 32px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  padding: 6px 12px;
+  white-space: normal;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.ns-settings-switch button:hover { background: var(--background-modifier-hover); }
+.ns-settings-switch button[aria-pressed="true"] {
+  color: var(--text-normal);
+  background: var(--background-primary);
+  box-shadow: var(--shadow-s);
+  font-weight: var(--font-medium);
+}
+.ns-settings-switch button:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: 1px; }
+.ns-settings-nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.ns-settings-body { min-width: 0; }
+.ns-settings .setting-item { gap: 12px; }
+.ns-settings .setting-item-info { min-width: 0; }
+.ns-settings .setting-item-control { flex-wrap: wrap; gap: 8px; }
+.ns-settings .setting-item-control input[type="text"] { width: min(100%, 260px); }
+.ns-settings .setting-item-control select { max-width: 100%; }
+.ns-settings .setting-item-control input[type="range"] { max-width: 100%; }
+.ns-settings-value { font-variant-numeric: tabular-nums; font-size: var(--font-ui-small); color: var(--text-muted); }
+.ns-settings-mode { font-weight: var(--font-medium); color: var(--text-accent); }
+.ns-settings-preview {
+  display: grid;
+  grid-template-columns: 3fr 2fr;
+  padding: 12px;
+  gap: 12px;
+  background: var(--ns-preview-bg2);
+  color: var(--ns-preview-text);
+  border-radius: var(--radius-m);
+  margin-bottom: 14px;
+}
+.ns-settings-paper, .ns-settings-card {
+  padding: 16px;
+  min-width: 0;
+  border-radius: var(--radius-s);
+  background: var(--ns-preview-bg);
+  border: 1px solid var(--ns-preview-border);
+  overflow-wrap: anywhere;
+}
+.ns-settings-paper strong { font-size: var(--font-ui-small); color: var(--ns-preview-faint); }
+.ns-settings-paper p { font-family: var(--font-text); font-size: 1.1em; line-height: 1.75; }
+.ns-settings-card { background: var(--ns-preview-panel); color: var(--ns-preview-dim); }
+.ns-settings-card span { color: var(--ns-preview-accent); font-weight: var(--font-medium); }
+.ns-settings-preview p { margin: 8px 0 0; }
+.ns-settings-colors { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; }
+.ns-settings-colors .setting-item { border: 0; padding: 8px 0; }
+.ns-settings-colors .setting-item-control { flex: 0 0 auto; }
+.ns-settings-hint, .ns-settings-path {
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.ns-settings-hint { margin: 12px 0; }
+.ns-settings-hint:empty { display: none; }
+.ns-settings-path { font-family: var(--font-monospace); user-select: text; margin-bottom: 8px; }
+.ns-settings-engine { border-top: 1px solid var(--background-modifier-border); padding: 14px 0; }
+.ns-settings-engine summary { cursor: pointer; font-weight: var(--font-medium); }
+.ns-settings-engine .setting-item { flex-wrap: wrap; }
+.ns-settings-engine .setting-item-control { flex-grow: 1; }
+.ns-settings-shortcuts { display: grid; gap: 10px; padding: 16px 0; border-top: 1px solid var(--background-modifier-border); }
+.ns-settings-shortcuts kbd { color: var(--text-muted); }
+@container (max-width: 500px) {
+  .ns-settings-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ns-settings-preview { grid-template-columns: 1fr; }
+  .ns-settings-body > .setting-item, .ns-settings-engine .setting-item { flex-wrap: wrap; }
+  .ns-settings-body > .setting-item .setting-item-info, .ns-settings-engine .setting-item-info { flex-basis: 100%; }
+  .ns-settings .setting-item-control { max-width: 100%; }
+}
+@container (max-width: 350px) {
+  .ns-settings-colors { grid-template-columns: 1fr; }
+}

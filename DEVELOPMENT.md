@@ -1,4 +1,4 @@
-[← Novel Studio](./README.md)　·　[English](./DEVELOPMENT.en.md)　·　[连接说明](./INTEGRATIONS.md)
+[← Novel Studio](./README.zh-CN.md)　·　[English](./DEVELOPMENT.en.md)　·　[连接说明](./INTEGRATIONS.md)
 
 # 构建与调试
 
@@ -7,8 +7,9 @@
 在仓库根目录使用 Node.js 24 和 npm。用单独的测试库开发，样稿取自 [demo](./demo)。
 
 ```sh
-npm --prefix plugin ci
-npm --prefix plugin run verify
+npm ci
+npm run build
+npm run check
 npm --prefix plugin run test:ui
 node bench/agent/workspace.cjs --english
 ```

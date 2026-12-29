@@ -8,8 +8,8 @@
 }
 .ns-surface button.ns-button.ns-fab:hover:not(:disabled) { background:var(--ns-accent); color:var(--ns-bg); border-color:var(--ns-accent); }
 .ns-surface button.ns-fab .ns-icon svg { width:20px; height:20px; stroke-width:1.7; }
-body:has(>.ns-acp-panel:not([hidden])) .ns-surface .ns-fab { visibility:hidden; }
-.ns-acp-panel[hidden] { display:none !important; }
+body.ns-agent-open .ns-surface .ns-fab { visibility:hidden; }
+.ns-acp-panel[hidden] { display:none; }
 .ns-surface .ns-fab:is([data-activity=permission],[data-activity=busy])::after {
   content:""; position:absolute; top:-3px; right:-3px; width:14px; height:14px;
   border:2px solid var(--ns-bg); border-radius:50%; background:#4ea481;
@@ -77,8 +77,8 @@ body:has(>.ns-acp-panel:not([hidden])) .ns-surface .ns-fab { visibility:hidden; 
 .ns-acp-panel .ns-reply-actions button.ns-apply-reply { margin-left:auto; background:var(--ns-tint); color:var(--ns-accent); padding-inline:10px; }
 .ns-reply-actions .ns-icon svg { width:14px; height:14px; }
 .ns-message.is-assistant .markdown-rendered { white-space:normal; overflow-x:auto; width:100%; }
-.ns-message.is-assistant .markdown-rendered > *:first-child { margin-top:0 !important; }
-.ns-message.is-assistant .markdown-rendered > *:last-child { margin-bottom:0 !important; }
+.ns-message.is-assistant .markdown-rendered > *:first-child { margin-top:0; }
+.ns-message.is-assistant .markdown-rendered > *:last-child { margin-bottom:0; }
 .ns-message.is-assistant .markdown-rendered :is(p,ul,ol,blockquote,pre) { margin:0 0 8px; }
 .ns-message.is-assistant .markdown-rendered :is(ul,ol) { padding-inline-start:1.6em; }
 .ns-message.is-assistant .markdown-rendered li { margin:3px 0; }

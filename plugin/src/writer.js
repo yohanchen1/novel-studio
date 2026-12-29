@@ -6,6 +6,17 @@ const { renderWriting, reading, updateChapter } = require('./writing-ui');
 const { WritingSpace } = require('./writing-space');
 const { validateFile } = require('./edits');
 
+// Mark only the splits and tabs that contain the active editor.
+function markWritingPath(imm, surface) {
+  for (const node of imm.writingPath || []) node.classList.remove('ns-writing-path');
+  imm.writingPath = [];
+  for (let node = surface; node && !node.matches('.mod-root'); node = node.parentElement) {
+    if (!node.matches('.workspace-tabs, .workspace-split')) continue;
+    node.classList.add('ns-writing-path');
+    imm.writingPath.push(node);
+  }
+}
+
 class Writer {
   constructor(view) { this.v = view; this.imm = null; this.switching = false; }
   get active() { return !!this.imm; }
@@ -108,6 +119,7 @@ class Writer {
       if (imm.surface !== surface) imm.surface?.classList.remove('ns-writing-leaf', 'ns-fade');
       imm.surface = surface;
       imm.surface.classList.add('ns-writing-leaf');
+      markWritingPath(imm, surface);
       imm.doc = doc; imm.file = file; imm.dirty = false;
       imm.baseline = initial;
       this.closeMenu();
@@ -336,6 +348,7 @@ class Writer {
     imm.cancel.abort(); imm.root.remove();
     imm.surface?.classList.remove('ns-writing-leaf', 'ns-fade');
     const { body } = this.v.doc;
+    markWritingPath(imm, null);
     body.classList.remove('ns-immersive-mode');
     for (const k of ['left','right','top','width','size','leading','font']) body.style.removeProperty('--ns-write-' + k);
     if (imm.ownsFullscreen && this.v.doc.fullscreenElement) this.v.doc.exitFullscreen().catch(() => {});

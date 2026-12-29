@@ -16,6 +16,7 @@ function materialCard(v, w, body, makeNote, edit, open) {
   const docs = widgetDocuments(v.documents, w);
   const groups = libraryGroups(docs);
   const total = groups.reduce((n, g) => n + g.docs.length, 0);
+  body.classList.add('ns-materials-body');
   const card = div(body, 'ns-materials');
   const head = div(card, 'ns-library-head');
   const library = button(head, tr('资料 ') + count(total), '', () => show(false), 'ns-library-tab');
@@ -46,6 +47,7 @@ function materialCard(v, w, body, makeNote, edit, open) {
   }
   show(state.note);
   if (w.source || w.sourceError) {
+    card.classList.add('has-source');
     const label = w.sourceError ? tr('请修复资料范围') : sourceLabel(w.source);
     const scope = button(catalog, label, 'filter', () => edit(state), 'ns-source-label');
     scope.title = label + tr(' · 点击编辑');

@@ -7,8 +7,9 @@
 Use Node.js 24 and npm from the repository root. Develop in a separate test vault with the [sample books](./demo).
 
 ```sh
-npm --prefix plugin ci
-npm --prefix plugin run verify
+npm ci
+npm run build
+npm run check
 npm --prefix plugin run test:ui
 node bench/agent/workspace.cjs --english
 ```

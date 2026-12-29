@@ -1,4 +1,4 @@
-[← Novel Studio](../README.md)　·　[English](./memory.en.md)　·　[打开样书](../demo/潮汐温室)
+[← Novel Studio](../README.zh-CN.md)　·　[English](./memory.en.md)　·　[打开样书](../demo/潮汐温室)
 
 # 一条记忆怎样跨过章节
 

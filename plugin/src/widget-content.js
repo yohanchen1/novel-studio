@@ -58,6 +58,7 @@ function rhythmWidget(v, body, open) {
   div(body, 'ns-detail', count(docs.length) + tr(' 章 · 平均 ') + count(Math.round(n / docs.length)) + tr(' 字'));
 }
 function noteWidget(v, w, body) {
+  body.classList.add('ns-note-body');
   const area = el(body, 'textarea', 'ns-note');
   area.placeholder = tr('写下关于「') + componentLabel(w) + tr('」的想法…');
   area.value = v.layout().notes?.[w.name] || '';

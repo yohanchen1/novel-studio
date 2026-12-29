@@ -4,7 +4,7 @@
 
 Write a novel in Obsidian. Keep the draft in the middle, drag a chapter list to one side and float a note over the page. Save the arrangement for this book.
 
-[Download the plugin](https://github.com/yohanchen1/novel-studio/releases/download/3.6.0/novel-studio-3.6.0.zip) · [Sample book](https://github.com/yohanchen1/novel-studio/releases/download/3.6.0/sample-book-en.zip) · [Watch video (48s)](https://yohanchen1.github.io/novel-studio/?film=studio&lang=en)
+[Download the plugin](https://github.com/yohanchen1/novel-studio/releases/download/3.6.1/novel-studio-3.6.1.zip) · [Sample book](https://github.com/yohanchen1/novel-studio/releases/download/3.6.1/sample-book-en.zip) · [Watch video (48s)](https://yohanchen1.github.io/novel-studio/?film=studio&lang=en)
 
 [![Drag the chapter list to the left, dock Story memory below it and resize a floating note. Play the full video.](./media/arrange.en.webp)](https://yohanchen1.github.io/novel-studio/?film=studio&lang=en)
 
@@ -46,6 +46,8 @@ Requires Obsidian Desktop 1.5.0 or later.
 
 ## Usage
 
+In **Settings → Novel Studio**, switch between English and Simplified Chinese, preview the theme, adjust typography and panel widths, and check the active memory mode. Changes to the external engine take effect after a plugin reload.
+
 1. Run **Open Novel Studio workspace** from the command palette. Choose **Add book → Add existing book** and select a folder in your vault. To try the sample, extract it at the vault root and enter `Tideglass`.
 2. Pick panels under **Panels & notes** and drag them by the title to dock or float them.
 3. Save the arrangement under **Layouts**. Press `F8` to hide or restore the panels.
@@ -56,8 +58,8 @@ Requires Obsidian Desktop 1.5.0 or later.
 
 The plugin is desktop-only because it uses Node.js `fs` and `child_process` for local work:
 
-- **Filesystem (`fs`)** — read and write inside your vault and the plugin's own data folder (revision snapshots, session transcripts, bridge token file). It validates paths so files stay inside the vault and the active book.
-- **Process launch (`child_process`)** — only when you set an optional Rust memory engine path in the settings. The engine binary is launched with `execFile` and a fixed argument list, never a shell string. With no engine path set, nothing is launched.
+- **Filesystem (`fs`)** — Novel Studio checks file locations before editing and uses Obsidian’s vault API for manuscripts. The plugin folder stores local revision history and chat transcripts. The optional Studio Bridge writes a connection file there and listens on loopback only.
+- **Process launch (`child_process`)** — The built-in index runs in Obsidian. If you configure an external Rust engine, the plugin runs it with `execFile` and separate arguments, without a shell. It writes each request to a temporary JSON file in the system temp directory and attempts to remove it after the call. The engine uses `memory.sqlite` in the plugin folder.
 
 Novel Studio itself makes no direct network requests and sends no telemetry. Chat context is sent only to the ACP agent you configure.
 

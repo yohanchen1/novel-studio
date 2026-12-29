@@ -94,10 +94,10 @@
 :is(.ns-root .ns-widget,.ns-flow-widget) button:is(.ns-mini-link,.ns-widget-row):hover { color:var(--ns-accent); }
 :is(.ns-root,.ns-native-imm) .ns-mini-link .ns-label { white-space:normal; }
 :is(.ns-root .ns-widget,.ns-flow-widget) .ns-motif-results { padding-top:8px; }
-:is(.ns-root,.ns-native-imm) .ns-widget-content:has(> .ns-materials) { padding:6px 12px 10px; overflow:auto; }
+:is(.ns-root,.ns-native-imm) .ns-widget-content.ns-materials-body { padding:6px 12px 10px; overflow:auto; }
 :is(.ns-root,.ns-native-imm) .ns-materials, :is(.ns-root,.ns-native-imm) .ns-material-catalog { display:flex; flex-direction:column; gap:8px; min-height:0; height:100%; }
 :is(.ns-root,.ns-native-imm) .ns-materials { container:materials / inline-size; min-height:178px; }
-:is(.ns-root,.ns-native-imm) .ns-materials:has(.ns-source-label) { min-height:208px; }
+:is(.ns-root,.ns-native-imm) .ns-materials.has-source { min-height:208px; }
 :is(.ns-root,.ns-native-imm) .ns-material-catalog, :is(.ns-root,.ns-native-imm) .ns-materials textarea.ns-note { flex:1; }
 :is(.ns-root,.ns-native-imm) .ns-library-head, :is(.ns-root,.ns-native-imm) .ns-material-controls, :is(.ns-root,.ns-native-imm) .ns-material-row {
   display:flex; align-items:center; gap:5px; min-width:0; flex:none;

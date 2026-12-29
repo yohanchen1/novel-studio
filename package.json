@@ -1,0 +1,11 @@
+{
+  "name": "novel-studio-workspace",
+  "private": true,
+  "workspaces": [
+    "plugin"
+  ],
+  "scripts": {
+    "build": "npm run build --workspace plugin",
+    "check": "npm run check --workspace plugin"
+  }
+}
