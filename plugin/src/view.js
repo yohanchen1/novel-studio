@@ -42,7 +42,13 @@ class StudioView extends ItemView {
   activeProject() { return this.projects.find(p => p.id === this.activeProjectId) || null; }
   preset() { return presetFor(this.activeProject()?.name); }
   layout() { return this.settings.layouts[this.activeProjectId] || {}; }
-  chapters() { return chapters(this.documents); }
+  chapters() {
+    const documents = this.documents;
+    if (this.chapterList?.documents !== documents || this.chapterList.length !== documents.length) {
+      this.chapterList = { documents, length: documents.length, sorted: chapters(documents) };
+    }
+    return this.chapterList.sorted;
+  }
   vaultBase() { return this.app.vault.adapter.getBasePath?.() || this.app.vault.adapter.basePath; }
   projectDir(p) {
     const base = this.vaultBase();
@@ -156,12 +162,13 @@ class StudioView extends ItemView {
       if (!this.closed && epoch === this.listRequest) { this.loading = false; this.render(); }
     }
   }
-  async refreshProject(id, update = true) {
+  async refreshProject(id, update = true, indexed = null) {
     const request = (this.revisions.get(id) || 0) + 1;
     this.revisions.set(id, request);
-    const result = await this.plugin.callEngine('project_show', { project: id });
+    const result = indexed || await this.plugin.callEngine('project_show', { project: id });
     if (this.closed || request !== this.revisions.get(id)) return;
     this.index.set(id, result);
+    if (id === this.activeProjectId) this.chapterList = null;
     if (id === this.activeProjectId) {
       this.lastDoc = this.chapters().find(d => d.rel_path === this.lastDoc?.rel_path) || this.resume(this.activeProject());
       this.memoryCache = null;

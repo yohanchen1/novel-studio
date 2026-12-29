@@ -4,9 +4,9 @@
 
 ## 安装与试写
 
-1. 下载 [Novel Studio 3.6.1](https://github.com/yohanchen1/novel-studio/releases/download/3.6.1/novel-studio-3.6.1.zip)。将压缩包里的整个 `novel-studio` 文件夹放进测试库的 `.obsidian/plugins/`。打开 `.obsidian/plugins/novel-studio/`，确认其中直接包含 `main.js`、`manifest.json` 和 `styles.css` 三个文件。
+1. 下载 [Novel Studio 3.6.2](https://github.com/yohanchen1/novel-studio/releases/download/3.6.2/novel-studio-3.6.2.zip)。将压缩包里的整个 `novel-studio` 文件夹放进测试库的 `.obsidian/plugins/`。打开 `.obsidian/plugins/novel-studio/`，确认其中直接包含 `main.js`、`manifest.json` 和 `styles.css` 三个文件。
 2. 重新加载 Obsidian，在 **设置 → 第三方插件** 启用 Novel Studio。想换语言，可到 **设置 → Novel Studio → 界面语言**。工作室会立即更新，重载插件后命令和侧栏提示也会更新。
-3. 把[样书《潮汐温室》](https://github.com/yohanchen1/novel-studio/releases/download/3.6.1/sample-book.zip)解压到测试库根目录。打开命令面板，运行 **打开 Novel Studio 创作空间**，选 **添加作品 → 添加已有作品**。在作品文件夹填 `潮汐温室`，点 **加入作品库**。预览应显示 6 份 Markdown 文档。
+3. 把[样书《潮汐温室》](https://github.com/yohanchen1/novel-studio/releases/download/3.6.2/sample-book.zip)解压到测试库根目录。打开命令面板，运行 **打开 Novel Studio 创作空间**，选 **添加作品 → 添加已有作品**。在作品文件夹填 `潮汐温室`，点 **加入作品库**。预览应显示 6 份 Markdown 文档。
 4. 打开第二章《潮尺》。在右栏 **全局记忆** 搜 `木槌`，保持「全书 · 最新」，就能看到岑露以为有人在堤外敲木桩。把时间切到「截至第 1 章」，点 **查看引文**。那时的原句只写了三声响。
 5. 在 **作品相关 → 设定集** 打开 **潮汐钟**。规则说，水升到白线才会连响三次。再看第二章，白线已经沉到水下了。按 `F8` 收起面板，接着写你的解释。
 
@@ -33,6 +33,12 @@
 从空白开始时，选 **添加作品 → 创建新作品**，指定库内已有的上级目录和书名，再点 **新建章节**。
 
 </details>
+
+## 在沉浸写作中管理章节
+
+点章节搜索框旁或顶部工具栏的 **＋**。窄窗口里，打开 **更多写作操作 → 新建章节**。确认章号和文件名后，点 **创建并写作**。编辑器会先保存当前稿件，再打开新章。
+
+点目录中的章名即可编辑正文。修改标题时，点对应章节右侧的铅笔，或直接点顶部的当前章名。标题写入 Markdown 文件，原有链接仍指向同一文件。需要撤销时，打开 **修改记录**。
 
 ## 长期记忆如何工作
 
@@ -120,6 +126,6 @@
 
 </details>
 
-[版本与校验文件](https://github.com/yohanchen1/novel-studio/releases/tag/3.6.1) · [构建、测试和制作演示](../DEVELOPMENT.md) · [报告问题](https://github.com/yohanchen1/novel-studio/issues/new) · [MIT](../LICENSE) · [第三方许可](../THIRD_PARTY_NOTICES.txt)
+[版本与校验文件](https://github.com/yohanchen1/novel-studio/releases/tag/3.6.2) · [构建、测试和制作演示](../DEVELOPMENT.md) · [报告问题](https://github.com/yohanchen1/novel-studio/issues/new) · [MIT](../LICENSE) · [第三方许可](../THIRD_PARTY_NOTICES.txt)
 
 报告问题时请用虚构片段复现，附插件和 Obsidian 版本、操作系统及操作步骤。请勿上传自己的稿件、聊天记录或连接凭据。

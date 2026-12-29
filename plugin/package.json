@@ -1,7 +1,7 @@
 {
   "name": "novel-studio",
   "private": true,
-  "version": "3.6.1",
+  "version": "3.6.2",
   "scripts": {
     "build": "node build.cjs",
     "test": "node --test test/*.test.js",

@@ -3,6 +3,7 @@ const { tr } = require('./i18n');
 const { layoutMenu } = require('./writing-layout-menu');
 const { pointReading } = require('./assistant-context');
 const { el, div, span, icon, button, tool, select, check, act, notify } = require('./ui');
+const { createChapter, renameChapter } = require('./chapters');
 const { chapterName } = require('./core');
 
 const commands = [
@@ -79,7 +80,8 @@ function updateChapter(writer) {
   const list = writer.v.chapters();
   const index = list.findIndex(d => d.rel_path === doc.rel_path);
   const title=root.querySelector('.ns-ni-title');
-  title.textContent=title.title=chapterName(doc);
+  title.textContent = chapterName(doc);
+  title.title = tr('修改章节标题') + ' · ' + title.textContent;
   root.querySelector('.ns-prev-chapter').disabled = index < 1;
   root.querySelector('.ns-next-chapter').disabled = index >= list.length - 1;
 }
@@ -119,9 +121,11 @@ function renderWriting(writer) {
   const combo = div(top, 'ns-ni-name');
   span(combo, 'ns-ni-project', v.activeProject().name);
   icon(combo, 'chevron-right');
-  span(combo, 'ns-ni-title');
+  const title = button(combo, '', '', () => renameChapter(v, writer.doc), 'ns-ni-title');
+  title.setAttribute('aria-label', tr('修改章节标题'));
   command('chevron-left','上一章 · Alt + ←',()=>writer.step(-1),'ns-chapter-nav','ns-prev-chapter');
   command('chevron-right','下一章 · Alt + →',()=>writer.step(1),'ns-chapter-nav','ns-next-chapter');
+  command('plus', '新建章节', () => createChapter(v), 'ns-secondary-action', 'ns-new-chapter');
   updateChapter(writer);
   div(top, 'ns-space');
   const status = div(top, 'ns-ni-stats');

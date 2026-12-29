@@ -107,3 +107,7 @@ The renderer reads `temp/demo/{zh,en}/tour/` and writes `temp/tour/{zh,en}/`. `p
 Match the root and plugin manifests and the versions in `plugin/package.json` and its lockfile. Use the numeric version as the Git tag. Attach `main.js`, `manifest.json` and `styles.css` individually to the GitHub release, plus the installable ZIP, two sample books and SHA-256 checksums.
 
 The player is served from the root of a separate `gh-pages` branch with only the 17 verified files from `temp/pages/`. Check the sample links in the player and both READMEs against the release. Exclude test vaults, settings, tokens, chat logs, working directories and unreviewed screen captures.
+
+### Publish a new version
+
+After pushing the source and version tag, run `node scripts/keep-latest.cjs publish <asset-folder> <release-notes-file>`. The script publishes and verifies the release before removing older stable releases and their tags.

@@ -180,12 +180,13 @@ class Writer {
     const text = this.editor.getValue();
     const normal = value => value.replace(/\r\n/g, '\n');
     const disk = await this.v.app.vault.read(imm.file);
-    if (normal(disk) !== normal(text)) {
+    const needsSave = normal(disk) !== normal(text);
+    if (needsSave) {
       if (!imm.dirty || normal(disk) !== normal(imm.baseline)) throw Error(tr('文件在编辑器外发生更改，请先检查原文。'));
       if (this.editor.getValue() !== text) throw Error(tr('正在输入，请稍后再切换'));
       await imm.leaf.view.save();
     }
-    const saved = await this.v.app.vault.read(imm.file);
+    const saved = needsSave ? await this.v.app.vault.read(imm.file) : disk;
     if (normal(saved) !== normal(this.editor.getValue())) throw Error(tr('保存未完成，编辑器将保持打开。'));
     imm.baseline = saved; imm.dirty = false;
     this.v.updateCount(imm.doc, saved);
@@ -241,6 +242,7 @@ class Writer {
     const doc = this.v.chapters().find(d => d.rel_path === this.doc.rel_path);
     if (!doc) return;
     this.imm.doc = doc;
+    updateChapter(this);
     this.space.refresh('index');
   }
   render() {
@@ -322,7 +324,7 @@ class Writer {
     return this.exit();
   }
   keydown(e) {
-    if (!this.active) return;
+    if (!this.active || e.target?.closest?.('.modal-container')) return;
     if (e.key==='F8' && !this.space.wide) { e.preventDefault();e.stopPropagation();return this.toggleFocus(); }
     if (this.v.assistant.panel?.contains(e.target)) return;
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {

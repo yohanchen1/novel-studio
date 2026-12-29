@@ -149,6 +149,9 @@ module.exports = class NovelStudioPlugin extends Plugin {
     }, 2000));
   }
   async index(id) {
+    // An explicit refresh also covers saves waiting for the idle timer.
+    clearTimeout(this.timers.get(id));
+    this.timers.delete(id);
     const previous = this.jobs.get(id);
     if (previous) { await previous; return this.index(id); }
     const task = this.callEngine('index_project', { project: id });
@@ -156,7 +159,7 @@ module.exports = class NovelStudioPlugin extends Plugin {
     try {
       const result = await task;
       const view = this.getStudioView();
-      if (view) await view.refreshProject(id);
+      if (view) await view.refreshProject(id, true, this.localIndex?.catalog(id));
       return result;
     } finally { if (this.jobs.get(id) === task) this.jobs.delete(id); }
   }

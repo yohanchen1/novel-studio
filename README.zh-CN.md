@@ -4,7 +4,7 @@
 
 在 Obsidian 里写长篇小说。正文留在中间，章节目录、人物记忆和设定笔记可以拖到两侧，也可以浮在纸面上。每本书都能保存几套布局。
 
-[下载插件](https://github.com/yohanchen1/novel-studio/releases/download/3.6.1/novel-studio-3.6.1.zip) · [下载样书](https://github.com/yohanchen1/novel-studio/releases/download/3.6.1/sample-book.zip) · [看完整视频（48 秒）](https://yohanchen1.github.io/novel-studio/?film=studio&lang=zh)
+[下载插件](https://github.com/yohanchen1/novel-studio/releases/download/3.6.2/novel-studio-3.6.2.zip) · [下载样书](https://github.com/yohanchen1/novel-studio/releases/download/3.6.2/sample-book.zip) · [看完整视频（48 秒）](https://yohanchen1.github.io/novel-studio/?film=studio&lang=zh)
 
 [![把章节目录拖到左栏，将全局记忆放在下方，再把设定笔记拖成浮窗。点击播放完整视频。](./media/arrange.zh.webp)](https://yohanchen1.github.io/novel-studio/?film=studio&lang=zh)
 
@@ -47,6 +47,8 @@
 2. 重载 Obsidian，在 **设置 → 第三方插件** 启用 Novel Studio。插件设置里可以切换简体中文和 English。
 
 ## 使用
+
+在沉浸写作中，点章节搜索框旁的 **＋** 新建章节。点顶部章名或目录行右侧的铅笔修改标题，原文件路径保持不变。
 
 在 **设置 → Novel Studio** 中切换中英文、预览主题、调整排版与侧栏宽度，并查看当前记忆模式。外部引擎的改动在重载插件后生效。
 

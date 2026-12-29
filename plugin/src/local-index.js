@@ -13,8 +13,17 @@ function documentInfo(file, rel, raw, frontmatter = {}) {
     : /大纲/.test(rel) || parts.includes('outlines') ? 'outline' : /审查|报告/.test(rel) ? 'review' : 'note';
   const number = Number(frontmatter.chapter ?? stem.match(/^(?:第\s*|chapter\s+)?(\d+)/i)?.[1]);
   const chapter_no = chapter && Number.isSafeInteger(number) && number >= 0 ? number : null;
-  const title = String(frontmatter.title || bodyText(raw).match(/^#\s+(.+)$/m)?.[1] || stem);
-  return {rel_path:rel, doc_type, chapter_no, title, char_len:Array.from(bodyText(raw)).length,
+  const body = bodyText(raw);
+  // A title edit may reach the index before Obsidian refreshes its metadata cache.
+  const header = raw.match(/^\uFEFF?---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/);
+  const titleLine = header?.[1].match(/^title\s*:\s*("(?:[^"\\]|\\.)*")\s*(?:#.*)?$/m);
+  let title = frontmatter.title;
+  if (titleLine) {
+    try { title = JSON.parse(titleLine[1]); }
+    catch { /* Retain the cached YAML value for non-JSON quoted scalars. */ }
+  }
+  title = String(title || body.match(/^#\s+(.+)$/m)?.[1] || stem);
+  return {rel_path:rel, doc_type, chapter_no, title, char_len:Array.from(body).length,
     facts:readFacts(frontmatter,chapter_no,rel), mtime:file.stat.mtime, size:file.stat.size};
 }
 
@@ -35,6 +44,11 @@ class LocalIndex {
       result.push({id:'local_'+digest(folder).slice(0,16),name:folder.split('/').pop(),root_path,folder});
     }
     return result;
+  }
+  catalog(id) {
+    const documents = [...this.catalogs.get(id).values()].map(({facts, ...metadata}) => metadata);
+    const chapter_chars = documents.reduce((n, d) => n + (d.doc_type === 'chapter' ? d.char_len : 0), 0);
+    return { documents, stats: { chapter_chars } };
   }
   async run(op, args) {
     if (op === 'project_list') return this.books();
@@ -69,9 +83,7 @@ class LocalIndex {
       }
       this.catalogs.set(book.id, current);
       if (op === 'index_project') return {scanned:current.size, updated};
-      const documents = [...current.values()].map(({facts, ...metadata})=>metadata);
-      const chapter_chars = documents.reduce((n,d)=>n+(d.doc_type === 'chapter' ? d.char_len : 0),0);
-      return {documents, stats:{chapter_chars}};
+      return this.catalog(book.id);
     }
     if (op === 'memory_snapshot' || op === 'events_list') {
       const facts = [...(this.catalogs.get(book.id)?.values() || [])].flatMap(doc=>doc.facts);

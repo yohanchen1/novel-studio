@@ -107,3 +107,7 @@ npm --prefix plugin run test:player
 发布时检查根目录与 `plugin/` 的 `manifest.json` 一致，版本号也要匹配 `plugin/package.json` 和锁文件。用相同的数字版本打 Git 标签。GitHub Release 需要分开提供 `main.js`、`manifest.json`、`styles.css`，另附安装包、两份样书和 SHA-256 校验清单。
 
 播放器从独立的 `gh-pages` 分支根目录发布，只复制 `temp/pages/` 中核验过的 17 个文件。请核对播放页、README 和样书链接指向同一版。不要发布测试库、配置、令牌、聊天日志、临时目录或未筛选的录屏。
+
+### 发布新版
+
+推送新版本的源码和标签后，运行 `node scripts/keep-latest.cjs publish <发布包目录> <更新说明文件>`。脚本发布并校验新版后，清理旧的正式版本和对应标签。

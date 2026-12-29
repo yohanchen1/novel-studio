@@ -137,6 +137,10 @@ function renderCard(space,rec,reason) {
     }
     return;
   }
+  if (item.kind === 'chapters' && rec.catalog && rec.language === isEnglish()) {
+    if (reason === 'index' || reason === 'chapter') rec.catalog();
+    return;
+  }
   const chapterScoped = item.kind !== 'globalMemory' && !['library','notes'].includes(widget?.type);
   const signature = JSON.stringify([isEnglish(), item.kind, widget, chapterScoped ? writer.doc?.rel_path : null, chapterScoped ? v.at : null]);
   const note=body.querySelector('.ns-note');
@@ -160,6 +164,9 @@ function renderCard(space,rec,reason) {
   } else if (item.kind === 'globalMemory') {
     body.classList.add('ns-global-memory');
     globalMemory(writer, body);
+  } else if (item.kind === 'chapters') {
+    rec.language = isEnglish();
+    rec.catalog = writingPanel(writer, item.kind, body);
   } else writingPanel(writer,item.kind,body);
   rec.keyword=body.querySelector('.ns-motif-results') && (v.layout().queries?.[item.key] || '');
 }

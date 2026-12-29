@@ -206,7 +206,27 @@
 .ns-native-imm .ns-flow-body .ns-global-list .ns-side-event { border-top:1px solid var(--ns-line); padding:10px 0; }
 .ns-native-imm .ns-flow-body .ns-global-list .ns-side-event:first-child { border-top:0; }
 .ns-native-imm .ns-flow-body .ns-ni-list { margin:8px -6px 0; padding:0; }
-.ns-native-imm .ns-flow-body .ns-ni-list .ns-ni-chapter { border-radius:5px; }
+.ns-native-imm .ns-chapter-tools, .ns-native-imm .ns-chapter-row {
+  display:flex; align-items:center; gap:4px; min-width:0;
+}
+.ns-native-imm .ns-chapter-tools .ns-search { flex:1; width:auto; }
+.ns-native-imm .ns-chapter-tools .ns-add-chapter { color:var(--ns-accent); background:var(--ns-tint); }
+.ns-native-imm .ns-chapter-row .ns-ni-chapter { flex:1; min-width:0; border-radius:5px; }
+.ns-native-imm .ns-chapter-row .ns-label {
+  min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis;
+}
+.ns-native-imm .ns-chapter-row .ns-rename-chapter { width:28px; height:30px; color:var(--ns-muted); }
+.ns-native-imm .ns-chapter-row .ns-rename-chapter svg { width:14px; height:14px; }
+.ns-native-imm .ns-chapter-row .ns-rename-chapter:hover { color:var(--ns-accent); }
+.ns-native-imm .ns-chapter-row[hidden] { display:none; }
+.ns-native-imm .ns-ni-name button.ns-ni-title {
+  padding:0; border:0; height:30px; background:none; min-width:0; flex:0 1 auto;
+  display:block; text-align:left; font-size:inherit; border-radius:4px;
+}
+.ns-native-imm .ns-ni-name button.ns-ni-title:hover:not(:disabled) { color:var(--ns-accent); background:none; }
+@media (hover:hover) {
+  .ns-native-imm .ns-chapter-row:not(:hover):not(:focus-within) .ns-rename-chapter { opacity:.5; }
+}
 .ns-native-imm .ns-flow-body .ns-ni-chapter .ns-index { font:400 12px/1.5 var(--ns-font); font-variant-numeric:tabular-nums; }
 .ns-native-imm .ns-flow-body .ns-ni-chapter.is-active { font-weight:550; }
 .ns-native-imm .ns-flow-body .ns-ni-list .ns-ni-chapter { height:33px; }

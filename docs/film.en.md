@@ -73,7 +73,7 @@ In [the captured interaction](../bench/agent/tour-chat.cjs), the same sentence a
 
 [![A glasshouse lit by the moon. Play the short film.](../media/cover.en.webp)](https://yohanchen1.github.io/novel-studio/?film=story&lang=en)
 
-[English MP4](https://yohanchen1.github.io/novel-studio/media/demo.en.mp4) · [English captions](../media/demo.en.vtt) · [中文短片](https://yohanchen1.github.io/novel-studio/media/demo.mp4) · [Sample ZIP](https://github.com/yohanchen1/novel-studio/releases/download/3.6.1/sample-book-en.zip)
+[English MP4](https://yohanchen1.github.io/novel-studio/media/demo.en.mp4) · [English captions](../media/demo.en.vtt) · [中文短片](https://yohanchen1.github.io/novel-studio/media/demo.mp4) · [Sample ZIP](https://github.com/yohanchen1/novel-studio/releases/download/3.6.2/sample-book-en.zip)
 
 40 seconds · 1920 × 1080 · 30 fps · Original instrumental score and effects, no narration
 

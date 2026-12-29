@@ -145,6 +145,12 @@ async function main() {
       return;
     }
     const card=page.locator('.ns-widget[data-ns-widget="作品相关"]');
+    if (process.argv.includes('--chapters')) {
+      await page.evaluate(require('./writing-fixture.cjs'));
+      await require('./chapter-actions.cjs')(page);
+      assert.deepEqual(errors, []);
+      return;
+    }
     if (process.argv.includes('--writing')) {
       await require('./writing.cjs')(page,base,process.argv.includes('--preview'));
       assert.deepEqual(errors,[]);

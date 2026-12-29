@@ -1,29 +1,84 @@
 'use strict';
 const { tr } = require('./i18n');
-const { el, div, span, button, searchBox, dialog } = require('./ui');
+const { el, div, span, button, tool, searchBox, dialog } = require('./ui');
 const { nameOf, chapterName } = require('./core');
+const { createChapter, renameChapter } = require('./chapters');
 const { rowsOf } = require('./memory');
 
 function catalog(writer, rail) {
-  const imm = writer.imm, list = writer.v.chapters();
-  const search = searchBox(rail, tr('跳转到章节'), '', q => {
-    for (const b of body.children) b.hidden = !b.title.toLowerCase().includes(q.trim().toLowerCase());
-  });
+  const bar = div(rail, 'ns-chapter-tools');
+  let previous;
   const body = div(rail, 'ns-ni-list');
+  const rows = new Map();
+  const filter = query => {
+    const term = query.trim().toLowerCase();
+    for (const row of rows.values()) row.el.hidden = !row.search.includes(term);
+  };
+  const search = searchBox(bar, tr('跳转到章节'), '', filter);
+  tool(bar, 'plus', tr('新建章节'), () => createChapter(writer.v), 'ns-add-chapter');
   search.addEventListener('keydown', e => {
-    if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) body.querySelector('button:not([hidden])')?.click();
+    if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
+      e.preventDefault();
+      body.querySelector('.ns-chapter-row:not([hidden]) .ns-ni-chapter')?.click();
+    }
   });
-  for (const d of list) {
-    const current = d.rel_path === imm.doc.rel_path;
-    const b = button(body, '', '', async () => { await writer.open(d); writer.space?.hideDrawer(); }, 'ns-ni-chapter' + (current ? ' is-active' : ''));
-    b.title = chapterName(d) + ' · ' + d.rel_path;
-    span(b, 'ns-index', d.chapter_no == null ? '—' : String(d.chapter_no).padStart(2, '0'));
-    span(b, 'ns-label', nameOf(d) === tr('未命名') ? chapterName(d) : nameOf(d));
-    if (current) b.setAttribute('aria-current', 'page');
+
+  function add(doc) {
+    const row = { doc, el: div(body, 'ns-chapter-row') };
+    const open = row.open = button(row.el, '', '', async () => {
+      await writer.open(row.doc);
+      writer.space?.hideDrawer();
+    }, 'ns-ni-chapter');
+    row.number = span(open, 'ns-index');
+    row.label = span(open, 'ns-label');
+    row.rename = tool(row.el, 'pencil', tr('修改章节标题'), () => renameChapter(writer.v, row.doc), 'ns-rename-chapter');
+    rows.set(doc.rel_path, row);
+    return row;
   }
 
-  const current = body.querySelector('.is-active');
-  if (current) body.scrollTop = current.offsetTop - body.clientHeight / 2;
+  function refresh() {
+    const current = writer.doc.rel_path;
+    const list = writer.v.chapters();
+    const paths = new Set(list.map(doc => doc.rel_path));
+    const scroll = body.scrollTop;
+    for (const [path, row] of rows) {
+      if (!paths.has(path)) {
+        row.el.remove();
+        rows.delete(path);
+      }
+    }
+    let active;
+    for (const [i, doc] of list.entries()) {
+      const row = rows.get(doc.rel_path) || add(doc);
+      const selected = doc.rel_path === current;
+      const number = doc.chapter_no == null ? '—' : String(doc.chapter_no).padStart(2, '0');
+      if (!row.search || row.title !== doc.title || row.number.textContent !== number) {
+        row.title = doc.title;
+        row.number.textContent = number;
+        const name = nameOf(doc);
+        row.label.textContent = name === tr('未命名') ? chapterName(doc) : name;
+        row.open.title = chapterName(doc) + ' · ' + doc.rel_path;
+        row.search = (row.open.title + ' ' + number + ' ' + doc.chapter_no).toLowerCase();
+        row.rename.setAttribute('aria-label', tr('修改章节标题') + ' · ' + chapterName(doc));
+      }
+      row.doc = doc;
+      if (row.selected !== selected) {
+        row.selected = selected;
+        row.open.classList.toggle('is-active', selected);
+        if (selected) row.open.setAttribute('aria-current', 'page');
+        else row.open.removeAttribute('aria-current');
+      }
+      if (selected) active = row.el;
+      if (body.children[i] !== row.el) body.insertBefore(row.el, body.children[i] || null);
+    }
+    filter(search.value);
+    if (active && !active.hidden && current !== previous && !search.value) {
+      body.scrollTop = active.offsetTop - (body.clientHeight - active.offsetHeight) / 2;
+    } else body.scrollTop = scroll;
+    previous = current;
+  }
+  refresh();
+  return refresh;
 }
 
 function writingPanel(writer, kind, main) {

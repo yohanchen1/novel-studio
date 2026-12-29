@@ -3,10 +3,56 @@ const { tr } = require('./i18n');
 const { pointDoc } = require('./assistant-context');
 const { el, div, span, button, tool, empty, dialog, field, select, searchBox, enter, actions, notify, act } = require('./ui');
 const { chapterFileName, chapterName, plain, count, nameOf, isChapter } = require('./core');
+const { titleEdit } = require('./chapter-title');
+const { validateFile } = require('./edits');
 const { cover } = require('./art');
+
+function checkChapterAction(v, project) {
+  if (v.closed || v.activeProject() !== project) throw Error(tr('作品已切换'));
+  if (v.review.busy || v.writer.switching) throw Error(tr('请先完成当前操作'));
+}
+
+async function renameChapter(v, doc) {
+  const project = v.activeProject();
+  const file = v.fileFor(doc);
+  const check = () => {
+    checkChapterAction(v, project);
+    if (!file || v.fileFor(doc) !== file || !v.chapters().some(d => d.rel_path === doc.rel_path)) {
+      throw Error(tr('找不到章节，请更新索引'));
+    }
+    validateFile(v.vaultBase(), project, doc, file);
+  };
+  check();
+  if (v.writer.imm?.file === file) await v.writer.flush();
+  const before = await v.app.vault.read(file);
+  check();
+  return dialog(v.app, tr('修改章节标题'), (body, close) => {
+    const form = div(body, 'ns-form');
+    div(form, 'ns-detail', doc.rel_path);
+    const input = field(form, tr('章节标题'), nameOf(doc) === tr('未命名') ? '' : nameOf(doc));
+    input.maxLength = 120;
+    div(form, 'ns-detail', tr('保存后更新文稿标题，保留文件名和链接。可在修改记录中撤销。'));
+    const ok = actions(body, close, tr('保存'), async () => {
+      check();
+      const edit = titleEdit(before, doc, input.value);
+      if (edit.before === edit.after) return close(false);
+      await v.review.propose({ kind: 'text', target: doc.rel_path, edit, origin: tr('修改章节标题'),
+        file, doc, trusted: true });
+      close(true);
+      try {
+        await v.plugin.index(project.id);
+        if (v.activeProjectId === project.id && v.writer.imm?.file === file) v.writer.editor?.focus();
+      } catch (error) { notify(tr('标题已保存，请重新索引。') + error.message); }
+    });
+    enter(input, () => ok.click());
+    input.focus();
+    input.select();
+  });
+}
 
 function createChapter(v) {
   const p = v.activeProject();
+  checkChapterAction(v, p);
   const docs = v.chapters();
   const next = docs.reduce((n, d) => Math.max(n, d.chapter_no || 0), 0) + 1;
   return dialog(v.app, tr('新建章节 · ') + p.name, (body, close) => {
@@ -18,7 +64,8 @@ function createChapter(v) {
     const name = field(form, tr('可留空，稍后在正文中补充'));
     const preview = div(form, 'ns-detail');
     const destination = () => {
-      if (docs.some(d => d.chapter_no === Number(n.value))) throw Error(tr('当前章号已存在，请换一个章号'));
+      checkChapterAction(v, p);
+      if (v.chapters().some(d => d.chapter_no === Number(n.value))) throw Error(tr('当前章号已存在，请换一个章号'));
       const folder = v.projectDir(p);
       const englishFolder = !!v.app.vault.getAbstractFileByPath(folder + '/Chapters') &&
         !v.app.vault.getAbstractFileByPath(folder + '/正文');
@@ -28,9 +75,11 @@ function createChapter(v) {
       return { target, rel };
     };
     const ok = actions(body, close, tr('创建并写作'), async () => {
+      if (v.writer.active) await v.writer.flush();
       const { target, rel } = destination();
       const dir = target.substring(0, target.lastIndexOf('/'));
       if (!v.app.vault.getAbstractFileByPath(dir)) await v.app.vault.createFolder(dir);
+      checkChapterAction(v, p);
       const heading = rel.startsWith('Chapters/') ? 'Chapter ' + Number(n.value) : '第' + Number(n.value) + '章';
       const separator = rel.startsWith('Chapters/') ? ' · ' : '　';
       await v.app.vault.create(target, '# ' + heading + (name.value.trim() ? separator + name.value.trim() : '') + '\n\n');
@@ -41,6 +90,7 @@ function createChapter(v) {
         const d = v.chapters().find(d => d.rel_path === rel);
         if (!d) throw Error(tr('未识别新章'));
         await v.writer.open(d, { line: 2, ch: 0 });
+        v.writer.space?.hideDrawer();
       } catch (e) { notify(tr('章节已创建：') + target + tr('。打开失败：') + e.message); }
     });
     const update = () => {
@@ -107,6 +157,7 @@ function renderChapters(v, page) {
       v.filters.descending = !v.filters.descending; v.render();
     });
     if (type === 'chapters') {
+      button(tools, tr('新建章节'), 'plus', () => createChapter(v), 'ns-quiet');
       const grid = v.settings.chapterStyle === 'grid';
       tool(tools, grid ? 'list' : 'layout-grid', grid ? tr('切换为目录') : tr('切换为卡片'), () => {
         v.settings.chapterStyle = grid ? 'list' : 'grid'; v.render(); return v.plugin.saveSettings();
@@ -163,4 +214,4 @@ function renderChapters(v, page) {
   draw();
   if (full && query.value.trim()) act(find)();
 }
-module.exports = { createChapter, renderChapters, searchResults };
+module.exports = { createChapter, renameChapter, renderChapters, searchResults };
