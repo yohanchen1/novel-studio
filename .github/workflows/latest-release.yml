@@ -1,0 +1,45 @@
+name: Keep the latest Novel Studio release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: novel-studio-release-cleanup
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    if: github.event_name == 'workflow_dispatch' || !github.event.release.prerelease
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      PUBLISHED_TAG: ${{ github.event.release.tag_name }}
+    steps:
+      - name: Verify the release and retire older stable versions
+        shell: bash
+        run: |
+          set -euo pipefail
+          latest=$(gh api "repos/$GH_REPO/releases/latest")
+          tag=$(jq -er '.tag_name' <<<"$latest")
+          [[ "$tag" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ -z "$PUBLISHED_TAG" || "$tag" == "$PUBLISHED_TAG" ]] || exit 0
+          jq -e '(.assets | map(select(.state == "uploaded") | .name)) as $files |
+            ["main.js","manifest.json","styles.css"] - $files == []' <<<"$latest" >/dev/null
+          gh release download "$tag" --pattern manifest.json --dir "$RUNNER_TEMP"
+          jq -e --arg tag "$tag" '.id == "novel-studio" and .version == $tag' "$RUNNER_TEMP/manifest.json" >/dev/null
+          gh api "repos/$GH_REPO/contents/manifest.json" --jq '.content' | base64 -d |
+            jq -e --arg tag "$tag" '.id == "novel-studio" and .version == $tag' >/dev/null
+          gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq '.[] |
+            select(.draft == false and .prerelease == false) | .tag_name' > "$RUNNER_TEMP/releases"
+          while IFS= read -r old; do
+            [[ "$old" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$old" != "$tag" ]] || continue
+            [[ $(printf '%s\n%s\n' "$old" "$tag" | sort -V | tail -n 1) == "$tag" ]] || continue
+            [[ $(gh api "repos/$GH_REPO/releases/latest" --jq '.tag_name') == "$tag" ]] || exit 0
+            gh release delete "$old" --cleanup-tag --yes
+          done < "$RUNNER_TEMP/releases"
