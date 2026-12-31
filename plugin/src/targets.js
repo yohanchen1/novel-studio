@@ -32,7 +32,7 @@ function targetAt(projectId, doc, value, from, to = from) {
     version:digest(text), from:{...from}, to:{...to}, text:text.slice(start,end),
     before:text.slice(Math.max(0,start-120),start), after:text.slice(end,end+120) };
 }
-function editorTarget(v, mode = 'selection', editor = v.writer.editor, doc = v.writer.doc) {
+function editorTarget(v, mode = 'selection', editor = v.writer.editor, doc = v.writer.imm?.note ? v.writer.editorDoc : v.writer.doc) {
   if (!editor || !doc || (editor === v.writer.editor && (v.writer.imm.reading || v.writer.imm.leaf.view.file !== v.writer.imm.file))) {
     throw Error(tr('请先在正文编辑器中选择文字'));
   }
@@ -133,7 +133,7 @@ async function targetSource(v,t) {
   if (t.kind==='chapter' && t.version && digest(before)!==t.version) throw Error(tr('本章内容已变化，请重新指定'));
   return {doc,file,before};
 }
-async function reviewTarget(v,t,text,{signal,origin=tr('写作助手'),editable=false}={}) {
+async function reviewTarget(v,t,text,{signal,origin=tr('写作助手'),editable=false,redirect=true,automatic=false}={}) {
   if (!t) throw Error(tr('请先选择具体位置'));
   const source=await targetSource(v,t);
   if (signal?.aborted || t.projectId!==v.activeProjectId) throw Error(tr('本次操作已取消'));
@@ -147,7 +147,7 @@ async function reviewTarget(v,t,text,{signal,origin=tr('写作助手'),editable=
   const result=build(text);
   return v.review.propose({kind:widget?'layout':t.material?'material':'text',target:widget?t.name:t.path,
     ...result,origin,signal,doc:source.doc,file:source.file,
-    compose:editable ? {text,build} : null});
+    automatic,redirect:redirect ? text : null,compose:editable ? {text,build} : null});
 }
 function checkScope(v,name,args) {
   const turn = v.assistant?.turn, t = turn?.target;

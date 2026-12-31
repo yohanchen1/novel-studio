@@ -3,6 +3,7 @@ const { tr } = require('./i18n');
 const { div, el, span, tool, button, icon, searchBox, empty, drag, actions, dialog, notify } = require('./ui');
 const { presetFor, sortedProjects, count, chapterName, clamp } = require('./core');
 const { renderDirectories, manageBooks } = require('./directories');
+const { renameBook } = require('./book-title');
 const { cover } = require('./art');
 
 const navigation = [
@@ -111,7 +112,9 @@ function renderLibrary(v, page) {
   const eyebrow = div(copy, 'ns-feature-label');
   icon(eyebrow, v.settings.recent[p.id] ? 'history' : 'bookmark');
   span(eyebrow, '', v.settings.recent[p.id] ? tr('上次写到') : tr('打开作品'));
-  el(copy, 'h2', 'ns-feature-title', p.name);
+  const heading = div(copy,'ns-book-heading');
+  el(heading, 'h2', 'ns-feature-title', p.name);
+  tool(heading, 'pencil', tr('修改书名'), () => renameBook(v,p), 'ns-rename-book');
   div(copy, 'ns-feature-chapter', doc ? chapterName(doc) : tr(presetFor(p.name).mode) + tr(' · 尚无正文'));
   const actions = div(copy, 'ns-row');
   button(actions, doc ? (v.settings.recent[p.id] ? tr('继续写作') : tr('开始写作')) : tr('写第一章'), 'pen-line', () => v.openWorkbench(p.id, true), 'ns-feature-action');
@@ -145,6 +148,7 @@ function renderLibrary(v, page) {
       span(line, 'ns-book-genre', tr(preset.mode));
       div(info, 'ns-book-stats', stats ? (stats.chapters ? count(stats.chapters) + tr(' 章　·　') + count(stats.chapter_chars) + tr(' 字') :
         tr('尚无正文　·　') + stats.documents + tr(' 份资料')) : tr('未读取索引'));
+      tool(card, 'pencil', tr('修改书名') + ' · ' + book.name, () => renameBook(v,book), 'ns-rename-book');
       const more = tool(card, 'more-horizontal', tr('管理《') + book.name + '》', () => bookOptions(v, book), 'ns-more');
       more.setAttribute('aria-haspopup', 'dialog');
       if (!q) reorder(v, card, link, book);
@@ -187,6 +191,7 @@ function bookOptions(v, p) {
     const option = (text, glyph, fn) => button(body, text, glyph, () => { close(); return fn(); }, 'ns-option');
     option(v.resume(p) ? tr('沉浸写作') : tr('写第一章'), 'pen-line', () => v.openWorkbench(p.id, true));
     option(tr('打开工作台'), 'panels-top-left', async () => { await v.openWorkbench(p.id); v.go('desk'); });
+    option(tr('修改书名'), 'pencil', () => renameBook(v,p));
     option(tr('上传与裁剪封面'), 'image-plus', () => pickCover(v, p));
     if (v.settings.covers[p.id]) option(tr('恢复默认封面'), 'image-off', async () => {
       delete v.settings.covers[p.id]; await v.plugin.saveSettings(); v.render();

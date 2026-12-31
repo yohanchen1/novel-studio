@@ -12,6 +12,8 @@ npm run build
 npm run check
 npm --prefix plugin run test:ui
 node bench/agent/workspace.cjs --english
+node bench/agent/workspace.cjs --live
+node bench/agent/workspace.cjs --notes
 ```
 
 `verify` 从 `plugin/src/` 构建，检查生成文件，运行 ESLint 和 Node 测试。界面测试使用 Playwright Core，需本机有 Chrome、Edge 或 Chromium。找不到浏览器时把 `CHROME_PATH` 设为可执行文件的绝对路径。

@@ -123,6 +123,12 @@ pub fn call(conn: &mut Connection, name: &str, a: &Value) -> Result<Value> {
             let p = add_project(conn, Path::new(req_s(a, "root")?))?;
             Ok(json!(p))
         }
+        "project_relocate" => {
+            let project = crate::ingest::relocate_project(
+                conn, req_s(a, "project")?, req_s(a, "previous")?, Path::new(req_s(a, "root")?),
+            )?;
+            Ok(json!(project))
+        }
         "project_list" => Ok(json!(list_projects(conn)?)),
         "project_show" => {
             let p = resolve_project(conn, req_s(a, "project")?)?;

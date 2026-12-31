@@ -76,7 +76,11 @@ async function run(v, name, args, signal) {
     if (target.widget?.type === 'library') info.library = librarySummary(widgetDocuments(v.documents,target.widget));
     return info;
   }
-  if (name === 'studio_target_patch') return review(reviewTarget(v,turn.target,args.replace,{signal,origin:tr('指定修改')}));
+  const full=turn?.approval==='full' && !turn.readOnly;
+  const automatic=full || (turn?.approval==='edits' && !turn.readOnly && !!turn.target);
+  if (name === 'studio_target_patch') {
+    return review(reviewTarget(v,turn.target,args.replace,{signal,origin:tr('指定修改'),automatic:automatic && !!args.replace.trim()}));
+  }
   if (name === 'studio_memory' || name === 'studio_search') {
     const bound = turn ? turn.at : (v.writer.active ? current?.chapter_no : v.at ?? current?.chapter_no);
     const at = args.at ?? bound;
@@ -93,14 +97,15 @@ async function run(v, name, args, signal) {
     if (name === 'studio_component_read') return {component:t.widget,text:t.text,version:t.widgetVersion,
       ...(t.widget.type === 'library' ? { library:librarySummary(widgetDocuments(v.documents, t.widget)) } : {})};
     if (args.version!==t.widgetVersion) throw Error(tr('组件已变化，请重新读取'));
-    return review(reviewTarget(v,t,args.text,{signal,origin:'Studio Bridge'}));
+    return review(reviewTarget(v,t,args.text,{signal,origin:'Studio Bridge',automatic:full && !!args.text.trim()}));
   }
   if (name.startsWith('studio_component_')) {
     if (turn?.target?.kind === 'widget') {
       await targetSource(v,turn.target);
       if (signal?.aborted || v.epoch !== epoch) throw Error(tr('作品或请求已切换'));
     }
-    return review(v.review.layout(name.slice('studio_component_'.length), args, signal));
+    const action=name.slice('studio_component_'.length);
+    return review(v.review.layout(action,args,signal,false,'Studio Bridge',full && action!=='remove'));
   }
   if (name === 'studio_exit_immersive') {
     if (v.writer.active) await v.writer.exit();
@@ -142,7 +147,8 @@ async function run(v, name, args, signal) {
   if (name !== 'studio_chapter_patch') throw Error(tr('未知工具'));
   if (turn?.target?.kind==='chapter' && digest(before)!==turn.target.version) throw Error(tr('指定章节已变化，请作者重新指定'));
   return review(v.review.propose({ kind: 'text', target: doc.rel_path, edit: spliceEdit(before, args),
-    origin: 'Studio Bridge', signal, doc, file }));
+    origin: 'Studio Bridge', signal, doc, file, redirect:args.append ?? args.replace,
+    automatic:(full || (automatic && turn.target.kind==='chapter')) && !!(args.append ?? args.replace)?.trim() }));
 }
 
 class StudioBridge {

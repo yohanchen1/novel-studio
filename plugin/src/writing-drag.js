@@ -1,6 +1,7 @@
 'use strict';
 const { tr } = require('./i18n');
 const { div, span, icon, drag, act } = require('./ui');
+const { saveCard }=require('./placement');
 const { clamp } = require('./core');
 const { lanes, fitFrame } = require('./writing-layout');
 
@@ -74,7 +75,17 @@ function bindDrag(space,rec,grip) {
     ui.lane.textContent=tr(lanes[target]);
     ui.layer.dataset.lane=target;
     s.before=null;s.frame=null;
-    if (target==='float') {
+    const over=space.v.doc.elementFromPoint(x,y);
+    const catalog=over?.closest('.ns-materials[data-related] .ns-material-catalog');
+    s.import=!!catalog && rec.box.dataset.widgetType==='notes' && rec.item.kind==='widget';
+    ui.layer.classList.toggle('is-importing',s.import);
+    if (s.import) {
+      const group=over.closest('details.ns-library-group');
+      s.folder=group?.dataset.folder || '';
+      const rect=(group?.querySelector('summary') || catalog).getBoundingClientRect();
+      paint(ui.guide,{x:rect.left-bounds.left,y:rect.top-bounds.top,width:rect.width,height:rect.height});
+      ui.lane.textContent=tr('保存到作品相关')+(s.folder?' · '+s.folder:'');
+    } else if (target==='float') {
       const r=dragFrame(rec.item,s.origin,bounds,s.origin.left+dx,s.origin.top+dy);
       paint(ui.guide,r.display);
       s.frame=r.saved;
@@ -100,13 +111,15 @@ function bindDrag(space,rec,grip) {
       }
       paint(ui.guide,placement);
     }
-    ui.guide.classList.toggle('is-line',target!=='float' && !space.rails[target].box.hidden);
+    ui.guide.classList.toggle('is-line',!s.import && target!=='float' && !space.rails[target].box.hidden);
     ui.badge.style.left=clamp(x-bounds.left+12,6,Math.max(6,bounds.width-ui.badge.offsetWidth-6))+'px';
     ui.badge.style.top=clamp(y-bounds.top+14,6,Math.max(6,bounds.height-ui.badge.offsetHeight-6))+'px';
   };
   const finish = s => {
     clear(s);
-    if (space.active && rec.box.isConnected && s.target) space.move(rec.item,s.target,s.before,s.frame);
+    if (!space.active || !rec.box.isConnected || !s.target) return;
+    if (s.import) return saveCard(space,rec.item,s.folder);
+    space.move(rec.item,s.target,s.before,s.frame);
   };
   for (const handle of [grip,rec.toggle]) drag(handle,start,move,finish,clear);
   grip.onkeydown=act(e=>{

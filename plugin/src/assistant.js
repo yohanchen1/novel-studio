@@ -5,6 +5,7 @@ const { div, act, notify } = require('./ui');
 const { widgetReply } = require('./layout');
 const { Channel } = require('./acp');
 const { ChatLog } = require('./chat-log');
+const { placeContent }=require('./placement');
 const { writeTranscript } = require('./sessions');
 const { prepareFiles, promptBlocks } = require('./prompt');
 const { editorTarget, targetSource, reviewTarget } = require('./targets');
@@ -21,7 +22,7 @@ class Assistant {
     this.clearInput();this.busy=false;this.changing=false;
   }
   clearInput() {
-    this.draft=''; this.target=null;this.files=[];this.refs=[];this.carry='';this.readOnly=false;
+    this.draft=''; this.target=null;this.files=[];this.refs=[];this.carry='';this.readOnly=false;this.approval='ask';
   }
   get agentName() {
     const c=this.channel;
@@ -73,7 +74,7 @@ class Assistant {
     for (const node of (this.v.writer.imm?.root || this.v.root).querySelectorAll('.ns-point-bound')) node.classList.remove('ns-point-bound');
     this.panel.remove();
     for (const prop of ['panel','input','log','popup','latest','topic','agent','sessions','status','newButton','config','dock',
-      'dot','usage','banner','quick','contextBar','clip','pointButton','atButton','mode','sendButton','optionsBar','model']) this[prop]=null;
+      'dot','usage','banner','quick','contextBar','clip','pointButton','atButton','mode','sendButton','optionsBar','model','approvalButton']) this[prop]=null;
     this.fit();this.update();
   }
   escape() {
@@ -113,6 +114,16 @@ class Assistant {
       if (this.panel) { this.setDraft(this.draft);this.chat.start();this.refreshContext();this.renderOptions(); }
     } finally { if (seq===this.generation) {this.changing=false;this.update();} }
     if (seq===this.generation) {this.input?.focus();this.prepare().catch(notify);}
+  }
+  // A hidden panel keeps the same client. Restore only a previously opened session,
+  // and never retry a prompt or start a new conversation on a focus change.
+  resumeConnection(disconnected=false) {
+    const c=this.channel;
+    if (this.v.closed || !this.v.activeProjectId || this.busy || this.changing ||
+        this.preparing || c.connecting || this.v.doc?.hidden) return;
+    if (!disconnected && (!c.session || c.client?.isInitialized?.() !== false)) return;
+    if (!c.pick() || !c.options().length) return;
+    return this.prepare(true).catch(notify);
   }
   async reconnect() {
     if (this.busy || this.changing) return;
@@ -224,7 +235,7 @@ class Assistant {
   }
   captureSelection() {
     const w=this.v.writer;
-    if (this.readOnly || !w.editor?.hasFocus() || this.v.doc?.activeElement?.closest?.('.ns-flow-card,.ns-flow-stage')) return;
+    if (this.readOnly || (w.imm?.note && !w.editorDoc) || !w.editor?.hasFocus() || this.v.doc?.activeElement?.closest?.('.ns-flow-card,.ns-flow-stage')) return;
     if (!this.target && !this.busy && w.editor?.somethingSelected() && !w.imm.reading) {
       const t=editorTarget(this.v);
       if (this.ignored!==this.selectionKey(t)) {this.target=t;this.refreshContext();}
@@ -264,6 +275,16 @@ class Assistant {
     if (this.v.writer.editor?.hasFocus() && this.v.writer.editor.somethingSelected() && !this.v.writer.imm.reading) return this.applyReply(m,editorTarget(this.v));
     this.point(m);
   }
+  async placeReply(m) {
+    if (this.busy || this.changing || m.interrupted || m.streaming || !this.messages.includes(m)) {
+      throw Error(tr('请等待回复完成'));
+    }
+    const generation=this.generation;
+    const result=await placeContent(this.v,m.text);
+    if (!result || generation!==this.generation) return;
+    this.reportReview(result);
+    await this.persist();
+  }
   async applyComponentReply(m) {
     if (this.busy || this.changing) throw Error(tr('请等待回复完成'));
     const proposal = widgetReply(m);
@@ -294,7 +315,13 @@ class Assistant {
   }
   reportReview(result) {
     if (!result) return;
-    this.chat.add('system',result.status==='applied'?tr('已接受 · ')+result.target:tr('已拒绝修改'),{revision:result.revision});
+    if (result.cleanup) {
+      const label=result.status==='applied'?tr('已清理工作台卡片'):result.status==='closed'?tr('已关闭写作面板，保留卡片'):tr('已保留卡片');
+      this.chat.add('system',label+' · '+result.target,{revision:result.revision});
+      return;
+    }
+    const label=result.automatic?tr('已自动应用 · '):tr('已接受 · ');
+    this.chat.add('system',result.status==='applied'?label+result.target:tr('已拒绝修改'),{revision:result.revision});
   }
   handle(u) { if (this.turn?.dispatched) this.chat.handle(u); }
   persist() {
@@ -323,6 +350,7 @@ class Assistant {
       ctx.arranging=wantsArrangement(ctx,text);
       ctx.design=!ctx.arranging && wantsComponent(ctx,text);
     }
+    ctx.approval=ctx.readOnly ? 'ask' : this.approval;
     const originalTarget=ctx.target;
     if (ctx.target) ctx.target={...ctx.target,id:crypto.randomUUID()};
     const valid=()=>this.generation===seq && !this.v.closed && !this.turn?.controller.signal.aborted;
@@ -377,10 +405,18 @@ class Assistant {
       if (!quick && !this.draft) this.setDraft(text);
       if (quick && !turn.dispatched) this.suggest(quick);
       this.chat.add('system',tr('未能完成请求 · ')+e.message);
-      if (turn.dispatched) { this.persist().catch(notify);c.disconnect(); }
+      if (turn.dispatched) {
+        this.persist().catch(notify);
+        if (c.client?.isInitialized?.()!==true) {
+          c.disconnect();
+          c.error=e.message;
+          turn.restoreSession=true;
+        }
+      }
     } finally {
       if (seq===this.generation) {
         turn.controller.abort();this.busy=false;this.turn=null; this.renderOptions(); this.refreshContext();
+        if (turn.restoreSession) this.resumeConnection(true);
       }
     }
   }

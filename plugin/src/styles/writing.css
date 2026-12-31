@@ -156,3 +156,26 @@ body.ns-immersive-mode .ns-writing-leaf ::selection { background:color-mix(in sr
   .ns-native-imm .ns-ni-name { margin:0; gap:4px; }
   .ns-native-imm .ns-ni-name .ns-ni-project,.ns-native-imm .ns-ni-name .ns-icon { display:none; }
 }
+
+/* Keep the window backing and the editor the same color while the host repaints. */
+html.ns-writing-window, body.ns-immersive-mode {
+  background-color:var(--ns-user-bg,#121619);
+}
+body.ns-immersive-mode.ns-typewriter .ns-writing-leaf .cm-sizer { padding-top:0; }
+body.ns-immersive-mode.ns-typewriter .ns-writing-leaf .cm-content { padding-bottom:50vh; }
+.ns-native-imm .ns-ni-name button.ns-ni-project {
+  height:30px; padding:0; border:0; background:none; min-width:0; flex:0 1 auto;
+}
+.ns-native-imm .ns-ni-name button.ns-ni-project:hover:not(:disabled) { color:var(--ns-accent); background:none; }
+@media (max-width:560px) {
+  .ns-native-imm .ns-ni-name button.ns-ni-project { display:none; }
+}
+
+body.ns-immersive-mode .ns-writing-transition.is-chapter {
+  overflow:hidden; pointer-events:none; background:var(--ns-stage);
+}
+body.ns-immersive-mode .ns-writing-transition.is-chapter .cm-scroller {
+  height:100%; box-sizing:border-box; padding:0 clamp(18px,4vw,72px);
+  overflow:hidden; scrollbar-width:none;
+}
+body.ns-immersive-mode .ns-writing-transition.is-chapter .cm-content { caret-color:transparent; }

@@ -39,7 +39,29 @@ pub fn add_project(conn: &Connection, root: &Path) -> Result<Project> {
          ON CONFLICT(root_path) DO UPDATE SET name = excluded.name, updated_at = excluded.updated_at",
         params![id, name, root_str, now],
     )?;
-    get_project(conn, &id)
+    conn.query_row("SELECT id FROM projects WHERE root_path = ?1", [&root_str], |r| r.get::<_, String>(0))
+        .map_err(Into::into)
+        .and_then(|existing| get_project(conn, &existing))
+}
+
+/// Rebind an already moved folder without changing the identity of its memory records.
+pub fn relocate_project(conn: &Connection, id: &str, previous: &str, root: &Path) -> Result<Project> {
+    let project = get_project(conn, id)?;
+    if project.root_path != previous || Path::new(previous).exists() {
+        bail!("作品目录已变化，无法更新索引");
+    }
+    let root = std::fs::canonicalize(root)?;
+    if !root.is_dir() || root.parent() != Path::new(previous).parent().map(std::fs::canonicalize).transpose()?.as_deref() {
+        bail!("只能在原上级目录下修改作品名称");
+    }
+    let name = root.file_name().context("缺少作品名称")?.to_string_lossy();
+    let next = plain_path(&root.to_string_lossy());
+    let changed = conn.execute(
+        "UPDATE projects SET root_path=?1, name=?2, updated_at=?3 WHERE id=?4 AND root_path=?5",
+        params![next, name, now_iso(), id, previous],
+    )?;
+    if changed != 1 { bail!("作品已变化"); }
+    get_project(conn, id)
 }
 
 pub fn get_project(conn: &Connection, id: &str) -> Result<Project> {

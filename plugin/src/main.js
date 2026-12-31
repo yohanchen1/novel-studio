@@ -39,6 +39,10 @@ module.exports = class NovelStudioPlugin extends Plugin {
     this.addRibbonIcon('library-big', tr('Novel Studio · 创作空间'), act(() => this.activateView('main')));
     this.addCommand({ id: 'open-workspace', name: tr('打开 Novel Studio 创作空间'), callback: act(() => this.activateView('main')) });
     this.addCommand({ id: 'open-sidebar', name: tr('打开作品侧栏'), callback: act(() => this.activateView('left')) });
+    this.addCommand({id:'toggle-typewriter',name:tr('打字机居中'),callback:act(()=>{
+      const writer=this.getStudioView()?.writer;
+      if (writer?.active) return writer.toggleTypewriter();
+    })});
     this.addCommand({id:'open-assistant',name:tr('呼出写作助手'),callback:act(async()=>{
       const v=this.getStudioView() || await this.activateView('left');
       await v.ready;
@@ -72,6 +76,7 @@ module.exports = class NovelStudioPlugin extends Plugin {
       }
       this.registerEvent(this.app.vault.on('rename', (file, oldPath) => {
         onChange(oldPath); onChange(file.path);
+        if (this.renamingBook) return;
         const space=this.getStudioView()?.writer.space;
         if (renameWritingFiles(this.settings,oldPath,file.path,space?.previous)) {
           this.saveSettings().catch(notify);

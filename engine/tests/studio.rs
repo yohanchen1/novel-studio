@@ -3,6 +3,28 @@ use serde_json::json;
 use std::fs;
 
 #[test]
+fn rename_keeps_the_project_identity_and_index() {
+    let mut db = open_memory().unwrap();
+    let temp = std::env::temp_dir().join(format!("ns-move-{}", std::process::id()));
+    let before = temp.join("First");
+    let after = temp.join("Second");
+    fs::create_dir_all(&before).unwrap();
+    fs::write(before.join("notes.md"), "A letter").unwrap();
+    let book = add_project(&db, &before).unwrap();
+    index_project(&mut db, &book).unwrap();
+    fs::rename(&before, &after).unwrap();
+    let changed = call(&mut db, "project_relocate", &json!({
+        "project": book.id, "previous": book.root_path, "root": after
+    })).unwrap();
+    assert_eq!(changed["id"], book.id);
+    assert_eq!(changed["name"], "Second");
+    assert_eq!(add_project(&db, &after).unwrap().id, book.id);
+    let read = call(&mut db, "project_show", &json!({"project":book.id})).unwrap();
+    assert_eq!(read["documents"].as_array().unwrap().len(), 1);
+    fs::remove_dir_all(temp).unwrap();
+}
+
+#[test]
 fn chinese_chapter_reindex_preserves_only_valid_evidence_and_handles_undo() {
     let mut db = open_memory().unwrap();
     let root = std::env::temp_dir().join(format!("ns-evidence-{}", std::process::id()));

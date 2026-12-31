@@ -1,4 +1,5 @@
 'use strict';
+const { noteTitle } = require('./material-actions');
 const { tr, componentLabel } = require('./i18n');
 const { div, el, span, tool, select, button, drag, notify } = require('./ui');
 const { RELATED, definitions, widgetType } = require('./layout');
@@ -55,6 +56,7 @@ class WritingSpace {
   }
   expand(rec) {
     if (!this.active || this.wide || !rec.box.isConnected) return;
+    if (rec.note?.doc?.file && !rec.note.doc.draft) return this.writer.openNote(rec.note);
     const layer=div(this.root,'ns-flow-stage'+(rec.item.kind==='widget'?' ns-flow-widget':''));
     const top=div(layer,'ns-flow-stage-top');
     const back=button(top,tr('返回布局'),'arrow-left',()=>this.restore(),'ns-quiet');
@@ -69,7 +71,7 @@ class WritingSpace {
     surface.inert=true;
     for (const node of this.root.children) if (node!==layer) node.inert=true;
     layer.appendChild(rec.body);
-    const input=rec.body.querySelector('textarea:not([hidden])');
+    const input=rec.body.querySelector('textarea:not([hidden]),.ns-live-note:not([hidden])');
     (input || back).focus({preventScroll:true});
   }
   restore() {
@@ -95,9 +97,9 @@ class WritingSpace {
       const [detail,glyph]=widgetType(w?.type);
       return {...item,title:componentLabel(w) || key,glyph,detail,widget:w};
     }
-    if (kind==='note') return {...item,title:key.split('/').pop().slice(0,-3),glyph:'file-text',detail:key};
+    if (kind==='note') return {...item,title:noteTitle(this.v,key,key.split('/').pop().slice(0,-3)),glyph:'file-text',detail:key};
     const [title,glyph,detail]=systemPanels[kind];
-    return {...item,title:tr(title),glyph,detail:tr(detail)};
+    return {...item,title:kind==='chapters' ? this.v.activeProject()?.name || tr(title) : tr(title),glyph,detail:tr(detail)};
   }
   mount() {
     this.restore();
@@ -189,6 +191,7 @@ class WritingSpace {
       list.classList.toggle('has-other-panels', this.state.items.some(item => item.lane === side && item.kind !== 'chapters'));
       list.style.setProperty('--ns-chapter-count',String(this.v.chapters().length));
     }
+    for (const rec of this.cards.values()) rec.body.querySelector('.ns-materials')?.refreshOpen?.();
     this.quickRows=widgetRows(this.v).filter(r=>r.kind!=='template');
     const options=this.quickRows.map(r=>[panelId(r),(ids.has(panelId(r))?'✓ ':'')+r.title]);
     const signature=JSON.stringify(options);
@@ -276,18 +279,57 @@ class WritingSpace {
     else rec.box.scrollIntoView({block:'nearest',inline:'nearest'});
     return rec;
   }
+  stopFollow(item) {
+    delete item.preview;
+    delete item.follow;
+    this.changed();
+  }
+  toggleFollow(item) {
+    if (item.follow) return this.stopFollow(item);
+    for (const current of this.state.items) {
+      delete current.preview;
+      delete current.follow;
+    }
+    item.preview=true;
+    item.follow=true;
+    this.changed();
+  }
   openFile(file,location={}) {
     if (!this.active || !isNotePath(file?.path)) throw Error(tr('请选择知识库里的 Markdown 文件'));
     if (file.path===this.writer.imm.file.path) {
       this.restore();
       const editor=this.writer.editor;
+      if (location.from && location.to) {
+        editor.setSelection(location.from,location.to);
+        editor.scrollIntoView({from:location.from,to:location.to},true);
+        editor.focus();
+        return;
+      }
       const found=location.quote ? editor.getValue().indexOf(location.quote) : -1;
       this.writer.position(found<0 ? {line:Math.max(0,(location.line || 1)-1),ch:0} : editor.offsetToPos(found));
       editor.focus();
       return;
     }
-    const rec=this.open({kind:'note',key:file.path},location.lane || 'right');
+    const value={kind:'note',key:file.path};
+    if (location.preview && !this.state.items.some(i=>panelId(i)===panelId(value))) {
+      const previous=this.state.items.find(i=>i.preview);
+      if (previous) {
+        if (this.cards.get(panelId(previous))?.note?.saving) throw Error(tr('正在保存笔记，请稍后切换'));
+        this.restore();
+        const id=panelId(previous);
+        const rec=this.cards.get(id);
+        previous.key=file.path;
+        if (rec) {
+          this.cards.delete(id);
+          rec.box.dataset.panelId=panelId(previous);
+          this.cards.set(panelId(previous),rec);
+        }
+      } else value.preview=true;
+    }
+    const rec=this.open(value,location.lane || 'right');
+    if (location.pin && (rec.item.preview || rec.item.lane!=='float')) this.move(rec.item,'float');
     rec.note?.reveal(location);
+    this.highlight(rec);
     return rec;
   }
   openWidget(target) {
@@ -296,23 +338,29 @@ class WritingSpace {
     if (target.widget?.type==='library') {
       rec.body.querySelector(target.mode==='layout'?'.ns-library-tab':'.ns-library-notes')?.click();
     }
-    const input=rec.body.querySelector('textarea.ns-note:not([hidden])');
+    const input=rec.body.querySelector('.ns-note:not([hidden])');
     if (input && target.from && target.to) {
       const offset=pos=>input.value.split('\n').slice(0,pos.line).reduce((sum,line)=>sum+line.length+1,0)+pos.ch;
       input.focus();input.setSelectionRange(offset(target.from),offset(target.to));
     }
+    this.highlight(rec);
+  }
+  highlight(rec) {
     rec.box.classList.add('ns-point-active');
-    setTimeout(()=>rec.box.classList.remove('ns-point-active'),1300);
+    clearTimeout(rec.highlightTimer);
+    rec.highlightTimer=setTimeout(()=>rec.box.classList.remove('ns-point-active'),1300);
   }
   remove(item) {
     if (!this.active || !item) return;
     if (this.cards.get(panelId(item))?.note?.saving) throw Error(tr('正在保存笔记，请稍后关闭'));
     this.state.items=this.state.items.filter(row=>panelId(row)!==panelId(item));
-    this.changed();
+    this.refresh();
+    return this.save();
   }
   move(item,lane,before=null,frame=null) {
     if (!this.active) return;
     if (frame) item={...item,frame};
+    if (item.preview && !item.follow) item={...item,preview:false};
     const placed=placePanel(this.state,item,lane,before);
     this.show(lane);this.changed();
     const rec=this.cards.get(panelId(placed));

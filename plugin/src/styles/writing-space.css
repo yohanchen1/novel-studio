@@ -152,7 +152,7 @@
 .ns-flow-card.is-float .ns-flow-head { border-bottom:1px solid var(--ns-line); }
 .ns-native-imm .ns-flow-head .ns-tool:not(.ns-flow-grip) { border-radius:5px; }
 @media (hover:hover) and (pointer:fine) {
-  .ns-flow-stack .ns-flow-card:not(:hover,:focus-within) .ns-flow-head .ns-tool:not(.ns-flow-grip) { opacity:0; }
+  .ns-flow-stack .ns-flow-card:not(:hover,:focus-within) .ns-flow-head .ns-tool:not(.ns-flow-grip,.ns-pin-note,.ns-card-trash) { opacity:0; }
   .ns-native-imm .ns-flow-body .ns-material-row:not(:hover,:focus-within) .ns-point-button { opacity:0; }
   .ns-flow-stack .ns-flow-card:not(:hover,:focus-within) .ns-flow-size::after { opacity:0; }
   .ns-flow-card .ns-flow-head .ns-tool:focus-visible { opacity:1; }
@@ -347,3 +347,22 @@
   .ns-space-picker .ns-actions .ns-button { font-size:12px; padding-inline:7px; }
   .ns-space-picker .ns-actions .ns-icon { display:none; }
 }
+
+.ns-native-imm .ns-flow-card .ns-flow-head button.ns-pin-note { opacity:1; color:var(--ns-muted); }
+.ns-native-imm .ns-flow-card .ns-flow-head button.ns-pin-note[aria-pressed=true] {
+  color:var(--ns-accent); background:var(--ns-tint);
+}
+.ns-native-imm .ns-flow-card .ns-flow-head button.ns-pin-note[aria-pressed=true] svg { transform:rotate(35deg); }
+.ns-native-imm .ns-flow-body .ns-materials .ns-library-head { gap:5px; }
+.ns-native-imm .ns-flow-body .ns-materials .ns-library-head .ns-tool + .ns-tool { margin-left:0; }
+
+.ns-drop-layer.is-importing .ns-drop-guide { border-style:solid; border-width:2px; border-radius:6px; }
+.ns-drop-layer.is-importing .ns-drop-destination { max-width:190px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.ns-drop-layer.is-importing .ns-drop-edge { visibility:hidden; }
+
+.ns-native-imm .ns-flow-head button.ns-card-trash { opacity:1; flex:none; }
+.ns-native-imm .ns-flow-head button.ns-card-trash:hover:not(:disabled) { color:var(--text-error,#b34536); }
+.ns-native-imm .ns-flow-card[data-widget-type=notes] .ns-flow-head { padding-inline:6px; }
+.ns-native-imm .ns-flow-card[data-widget-type=notes] .ns-flow-head .ns-tool { flex:none; width:24px; }
+.ns-native-imm .ns-flow-card[data-widget-type=notes] .ns-flow-head .ns-flow-grip { width:18px; }
+.ns-native-imm .ns-flow-card[data-widget-type=notes] .ns-flow-title { min-width:0; }

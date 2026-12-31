@@ -78,6 +78,27 @@ test('CLI routes every declared tool, preserves versions and refuses ambiguous d
     assert.throws(()=>command(bad.split(' ')));
   }
 });
+test('approval modes honor targets, retain undo snapshots and require author confirmation for cleanup',async t=>{
+  const {v,doc,text,disk,turn}=env(t);
+  turn.approval='edits';
+  turn.target=targetAt('p',doc,text,{line:1,ch:1},{line:1,ch:2});
+  const args={project_id:'p',target_id:turn.target.id,replace:'雪'};
+  reviewChoice=close=>close(false);
+  const result=await run(v,'studio_target_patch',args);
+  assert.equal(result.automatic,true);
+  assert.equal(disk(),'开始\r\n雨雪雨\r\n末尾');
+  assert.equal((await new Journal(v.settings,'p').list()).length,1);
+  delete turn.target;
+  delete turn.applied;
+  const add={name:'线索',type:'notes',text:'旧信'};
+  assert.equal((await run(v,'studio_component_add',add)).status,'rejected');
+  turn.approval='full';
+  assert.equal((await run(v,'studio_component_add',add)).automatic,true);
+  assert.equal((await run(v,'studio_component_remove',{name:'线索'})).status,'rejected');
+  assert.equal(v.layout().notes.线索,'旧信');
+  turn.readOnly=true;
+  await assert.rejects(run(v,'studio_component_add',{...add,name:'另一张'}),/只读/);
+});
 test('a real temporary file is untouched on rejection, changes only at the exact range and can be restored',async t=>{
   const {v,doc,text,disk,turn}=env(t);
   turn.target=targetAt('p',doc,text,{line:1,ch:1},{line:1,ch:2});

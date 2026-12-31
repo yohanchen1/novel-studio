@@ -33,7 +33,12 @@ function selected(a) {
   if (a.panel?.contains(focus)) return null;
   if (w.active && !w.imm.reading && w.editor?.hasFocus() && w.editor.somethingSelected?.()) {
     const cm=w.editor.cm;
-    return {editor:w.editor,doc:w.doc,rect:()=>cm?.coordsAtPos?.(cm.state.selection.main.head)};
+    return {editor:w.editor,doc:w.imm.note?w.editorDoc:w.doc,rect:()=>cm?.coordsAtPos?.(cm.state.selection.main.head)};
+  }
+  const live=focus?.closest?.('.ns-live-note');
+  if (live && owns(v,live)) {
+    const text=live.value.slice(live.selectionStart,live.selectionEnd);
+    return text.trim()?{node:live,text,rect:()=>live.liveView.coordsAtPos(live.selectionEnd)}:null;
   }
   if (focus?.matches?.('textarea.ns-note, textarea.ns-space-source') && owns(v,focus)) {
     const text=focus.value.slice(focus.selectionStart,focus.selectionEnd);
@@ -50,6 +55,10 @@ function selected(a) {
 
 function actions(a,source) {
   const v=a.v,w=v.writer;
+  if (source.editor && !source.doc) {
+    const text=source.editor.getSelection?.() || '';
+    return {ask:()=>a.ask(text.trim()?excerpt(text,tr('笔记摘录')):null),edit:null};
+  }
   if (source.editor) return {
     ask:()=>editorAction(a,source.editor,source.doc,true),
     edit:()=>editorAction(a,source.editor,source.doc,false)
@@ -82,7 +91,7 @@ function invoke(a,node,ask=false) {
   if (a.busy || a.changing || a.panel?.contains(node)) return a.open(false);
   a.cancelPoint?.();
   let source=selected(a);
-  if (!source && w.active && !w.imm.reading && w.editor?.hasFocus()) source={editor:w.editor,doc:w.doc};
+  if (!source && w.active && !w.imm.reading && w.editor?.hasFocus()) source={editor:w.editor,doc:w.imm.note?w.editorDoc:w.doc};
   if (!source) {
     if ((!node || node===v.doc.body || node===v.doc.documentElement) && a.lastPoint?.isConnected) node=a.lastPoint;
     if (node && owns(v,node)) source={node};

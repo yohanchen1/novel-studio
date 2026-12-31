@@ -63,6 +63,25 @@ function environment(t) {
   });
   return Object.assign(fixture,{v,a,c,host,project});
 }
+test('an idle process exit restores the same session without resending a prompt',async t=>{
+  const f=environment(t);
+  f.a.draft='one';
+  await f.a.send();
+  const sid=f.c.session;
+  f.a.close();
+  assert.equal(f.c.session,sid);
+  f.c.client.emit({type:'process_error',sessionId:sid,error:{title:'offline'}});
+  await f.a.preparing;
+  assert.equal(f.c.session,sid);
+  assert.equal(f.clients.length,2);
+  assert.equal(f.prompts.length,1);
+  assert.equal(f.a.messages.at(-1).text,'reply done');
+  f.c.client.isInitialized=()=>false;
+  await Promise.all([f.a.resumeConnection(),f.a.resumeConnection()]);
+  assert.equal(f.clients.length,3);
+  assert.equal(f.c.session,sid);
+  assert.equal(f.prompts.length,1);
+});
 test('immediate send while preparing shares one session, preserves message order and records final tool status',async t=>{
   const f=environment(t);
   f.init=deferred();
@@ -144,7 +163,11 @@ test('card design asks for tool permission on its own client and restores the ho
   const text=f.prompts[0][0].text;
   for (const item of ['library','studio_component_add','禁止编辑插件','studio_library_list']) assert.ok(text.includes(item));
   f.c.client.sendPrompt=async()=>{throw Error('offline');};
+  const sid=f.c.session;
   await f.a.send('设计组件');
+  await f.a.preparing;
+  assert.equal(f.c.session,sid);
+  assert.equal(f.prompts.length,1);
   assert.deepEqual(toggles,[false,true,false,true]);
 });
 test('unreadable history blocks replay and sending until a retry succeeds, without overwriting anything',async t=>{

@@ -1,4 +1,5 @@
 'use strict';
+const { displayBook } = require('./book-title');
 const { tr } = require('./i18n');
 const { ItemView } = require('obsidian');
 const path = require('path');
@@ -59,6 +60,18 @@ class StudioView extends ItemView {
     const rel = doc && this.vaultRelOf(doc.rel_path);
     return rel && this.app.vault.getAbstractFileByPath(rel);
   }
+  async resolveMaterial(doc) {
+    const current=this.fileFor(doc);
+    if (current || !isLibraryDoc(doc)) return current;
+    const vault=this.app.vault, epoch=this.epoch, project=this.activeProject();
+    const path=this.vaultRelOf(doc.rel_path);
+    if (!path || !vault.adapter.reconcileInternalFile || !await vault.adapter.exists(path)) return null;
+    if (this.closed || epoch!==this.epoch || !this.documents.some(d=>d.rel_path===doc.rel_path)) return null;
+    // An external writer can finish before the vault watcher notices a new file.
+    await vault.adapter.reconcileInternalFile(path);
+    if (this.closed || epoch!==this.epoch || project!==this.activeProject()) return null;
+    return this.fileFor(doc);
+  }
   editorDocument(file) {
     if (!file?.path || !this.activeProjectId) return null;
     return this.documents.find(d => (isChapter(d) || isLibraryDoc(d)) && this.vaultRelOf(d.rel_path) === file.path) || null;
@@ -110,6 +123,9 @@ class StudioView extends ItemView {
       if (editor.somethingSelected?.()) action(tr('用 Novel Studio 询问选区'),'message-circle',true);
       action(isLibraryDoc(doc) ? tr('指定资料片段给 Novel Studio 助手') : tr('指定给 Novel Studio 助手'),'sparkles',false);
     }));
+    const resume = () => this.assistant.resumeConnection();
+    this.registerDomEvent(this.doc.defaultView,'focus',resume);
+    this.registerDomEvent(this.doc,'visibilitychange',resume);
     this.registerEvent(this.app.workspace.on('active-leaf-change', leaf => {
       if (this.closed || !leaf || this.writer.switching) return;
       if (this.writer.active && leaf !== this.writer.imm.leaf) this.writer.leaveBackground();
@@ -150,7 +166,8 @@ class StudioView extends ItemView {
     try {
       const items = await this.plugin.callEngine('project_list', {});
       if (epoch !== this.listRequest || this.closed) return;
-      this.projects = sortedProjects(items.filter(p => this.projectDir(p)), this.settings.bookOrder);
+      this.projects = sortedProjects(items.filter(p => this.projectDir(p)), this.settings.bookOrder)
+        .map(p => displayBook(p, this.settings.bookTitles));
       if (this.activeProjectId && !this.activeProject() && !this.writer.active) {
         this.switchProject(null);
         this.screen = 'library';
@@ -237,7 +254,7 @@ class StudioView extends ItemView {
   async openRelPath(rel, line = 1, quote = null, selection = {}) {
     const epoch = this.epoch;
     const doc = this.documents.find(d => d.rel_path === rel);
-    const file = this.fileFor(doc);
+    const file = this.fileFor(doc) || await this.resolveMaterial(doc);
     if (!file) throw Error(tr('当前作品没有这个文件'));
     if (quote) {
       const text = (await this.app.vault.read(file)).replace(/\r\n/g, '\n');

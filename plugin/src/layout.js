@@ -164,7 +164,7 @@ function componentProposal(text) {
   } catch (_) { return null; }
 }
 const actionLabels = { reset:'重排', toggle:'切换显示', collapse:'折叠', move:'移动', resize:'调整大小',
-  add:'新增', remove:'移除', update:'编辑' };
+  add:'新增', remove:'清理工作台卡片', update:'编辑' };
 function widgetReply(message) {
   if (!message || message.readOnly || message.interrupted || message.applied || message.streaming) return null;
   if (message.design) {

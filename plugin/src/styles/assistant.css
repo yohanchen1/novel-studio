@@ -188,3 +188,27 @@ body.ns-agent-open .ns-surface .ns-fab { visibility:hidden; }
 .ns-context-dialog .ns-context-excerpt { border-bottom:1px solid var(--ns-line); padding:8px 0; }
 .ns-context-excerpt .ns-ref-body { max-height:25vh; overflow:auto; margin:6px 0; }
 .ns-context-dialog .ns-context-hint { margin-top:16px; }
+
+.ns-dialog.ns-placement .ns-place-list { max-height:44vh; overflow:auto; margin-top:8px; }
+.ns-dialog.ns-placement .ns-option { width:100%; height:auto; padding:9px 8px; text-align:left; }
+.ns-dialog.ns-placement .ns-option .ns-grow { min-width:0; overflow-wrap:anywhere; }
+.ns-dialog.ns-placement .ns-place-text, .ns-dialog.ns-placement .ns-place-source {
+  height:min(42vh,380px); min-height:130px; margin-top:10px; white-space:pre-wrap;
+}
+.ns-dialog.ns-placement .ns-place-source { cursor:text; }
+.ns-dialog.ns-placement .ns-row { margin-bottom:10px; }
+.ns-dialog.ns-placement .ns-detail { margin-top:6px; overflow-wrap:anywhere; }
+.ns-dialog.ns-review .ns-actions { flex-wrap:wrap; }
+.ns-acp-panel .ns-reply-actions { flex-wrap:wrap; }
+
+.ns-acp-panel .ns-message .ns-reply-reference {
+  display:inline; padding:1px 5px; height:auto; font:inherit; font-size:.95em;
+  color:var(--ns-accent); background:var(--ns-tint); border:0; border-radius:5px; box-shadow:none;
+  text-decoration:underline; text-underline-offset:3px; cursor:pointer; overflow-wrap:anywhere;
+}
+.ns-acp-panel .ns-message .ns-reply-reference:hover { background:var(--ns-hover); }
+
+.ns-acp-panel .ns-config-line .ns-review-mode { flex:none; }
+.ns-acp-panel .ns-config-line .ns-review-mode[data-approval=edits] { color:var(--ns-accent); background:var(--ns-tint); }
+.ns-acp-panel .ns-config-line .ns-review-mode[data-approval=full] { color:var(--text-error,#bf4c35); background:var(--ns-tint); }
+.ns-dialog button.ns-approval-choice { display:flex; height:auto; padding:12px 8px; text-align:left; white-space:normal; }

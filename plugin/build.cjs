@@ -22,7 +22,7 @@ const bundle = buildSync({
   bundle: true,
   platform: 'node',
   target: 'node18',
-  external: ['obsidian'],
+  external: ['obsidian','@codemirror/state','@codemirror/view','@codemirror/commands'],
   format: 'cjs',
   charset: 'utf8',
   outfile: 'main.js',

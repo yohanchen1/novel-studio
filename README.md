@@ -4,7 +4,7 @@
 
 Write a novel in Obsidian. Keep the draft in the middle, drag a chapter list to one side and float a note over the page. Save the arrangement for this book.
 
-[Download the plugin](https://github.com/yohanchen1/novel-studio/releases/download/3.6.2/novel-studio-3.6.2.zip) · [Sample book](https://github.com/yohanchen1/novel-studio/releases/download/3.6.2/sample-book-en.zip) · [Watch video (48s)](https://yohanchen1.github.io/novel-studio/?film=studio&lang=en)
+[Download the plugin](https://github.com/yohanchen1/novel-studio/releases/download/3.6.3/novel-studio-3.6.3.zip) · [Sample book](https://github.com/yohanchen1/novel-studio/releases/download/3.6.3/sample-book-en.zip) · [Watch video (48s)](https://yohanchen1.github.io/novel-studio/?film=studio&lang=en)
 
 [![Drag the chapter list to the left, dock Story memory below it and resize a floating note. Play the full video.](./media/arrange.en.webp)](https://yohanchen1.github.io/novel-studio/?film=studio&lang=en)
 
@@ -34,7 +34,7 @@ Writing, browsing notes and checking story memory work offline. Chat requires Ag
 
 Requires Obsidian Desktop 1.5.0 or later.
 
-**Community plugin store** (in review — use manual installation until it is listed):
+**Community plugins**
 
 1. Open **Settings → Community plugins** and select **Browse**.
 2. Search for **Novel Studio**, install it, and enable it.
@@ -47,6 +47,10 @@ Requires Obsidian Desktop 1.5.0 or later.
 ## Usage
 
 In writing mode, select **+** next to chapter search to start a new chapter. Click the current title or the pencil beside another chapter to rename it. The file path stays the same.
+
+Use the pencil beside a book title to rename the book and its folder. Open a note in **References** to edit it alongside your draft and paste images directly. **Typewriter scrolling** follows the cursor once it reaches the middle of the page.
+
+Select part of an assistant reply and choose **Review and place** to preview it in a chapter, an existing note or a new file. [Approval settings](./INTEGRATIONS.en.md).
 
 In **Settings → Novel Studio**, switch between English and Simplified Chinese, preview the theme, adjust typography and panel widths, and check the active memory mode. Changes to the external engine take effect after a plugin reload.
 

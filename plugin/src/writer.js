@@ -1,10 +1,11 @@
 'use strict';
+const { typewriter } = require('./typewriter');
 const { tr } = require('./i18n');
 const { div, notify, act } = require('./ui');
 const { bodyText, count, clamp } = require('./core');
 const { renderWriting, reading, updateChapter } = require('./writing-ui');
 const { WritingSpace } = require('./writing-space');
-const { validateFile } = require('./edits');
+const { validateFile, editorMatches } = require('./edits');
 
 // Mark only the splits and tabs that contain the active editor.
 function markWritingPath(imm, surface) {
@@ -22,12 +23,39 @@ class Writer {
   get active() { return !!this.imm; }
   get doc() { return this.imm?.doc || null; }
   get editor() { return this.imm?.leaf.view?.editor; }
+  get editorDoc() {
+    return this.imm?.note ? this.v.editorDocument(this.imm.file) : this.doc;
+  }
+  async openNote(note) {
+    if (!this.active || !note?.doc?.file || note.disposed || this.switching || note.saving) return;
+    if (note.doc.draft) {
+      await note.save();
+      if (note.doc.draft || note.disposed) return;
+    }
+    note.doc.assertCurrent();
+    return this.open(this.doc, null, note.doc);
+  }
+  returnToChapter() {
+    if (this.imm?.note) return this.open(this.doc, this.imm.chapterCursor);
+  }
   get options() { return this.v.settings.writing; }
   get space() { return this.imm?.space; }
 
   cover(chapterOnly = false) {
     const {doc} = this.v;
     const layer = div(doc.body, 'ns-writing-transition' + (chapterOnly ? ' is-chapter' : ''));
+    if (chapterOnly) {
+      const source=this.imm?.surface?.querySelector('.cm-scroller');
+      if (source && source.querySelector('.cm-content')) {
+        const frame=source.cloneNode(true);
+        frame.inert=true;
+        frame.setAttribute('aria-hidden','true');
+        frame.removeAttribute('tabindex');
+        layer.classList.add('ns-writing-leaf');
+        layer.appendChild(frame);
+        frame.scrollTop=source.scrollTop;
+      }
+    }
     this.transition = layer;
     return () => {
       const finish = () => {
@@ -37,23 +65,28 @@ class Writer {
       if (this.v.closed || doc.hidden) return finish();
       const timeout = setTimeout(finish, 150);
       doc.defaultView.requestAnimationFrame(() => {
-        clearTimeout(timeout);
-        finish();
+        const editor=this.editor?.cm;
+        editor?.requestMeasure?.();
+        doc.defaultView.requestAnimationFrame(()=>{
+          clearTimeout(timeout);
+          finish();
+        });
       });
     };
   }
 
-  async open(doc, cursor = null) {
+  async open(doc, cursor = null, note = null) {
     const v = this.v, { workspace } = v.app;
     if (this.switching) return;
     if (v.review.busy) throw Error(tr('请先完成审阅'));
     if (!v.chapters().some(d => d.rel_path === doc.rel_path)) throw Error(tr('请选择当前作品的正文'));
-    const file = v.fileFor(doc);
+    const file = note?.file || v.fileFor(doc);
     if (!file) throw Error(tr('找不到章节，请更新索引'));
-    validateFile(v.vaultBase(), v.activeProject(), doc, file);
+    if (note) note.assertCurrent();
+    else validateFile(v.vaultBase(), v.activeProject(), doc, file);
     this.space?.restore();
     const entering = !this.active;
-    if (!entering && this.doc.rel_path === doc.rel_path) {
+    if (!entering && this.imm.file===file) {
       this.setReading(false);
       if (cursor) this.position(cursor);
       this.editor?.focus(); return;
@@ -62,13 +95,20 @@ class Writer {
     const epoch = v.epoch;
     let leaf, release;
     const wasReading = this.imm?.reading;
+    const wasNote = this.imm?.note;
     try {
       if (!entering) {
         await this.flush();
         this.remember();
+        if (note && !wasNote) this.imm.chapterCursor=this.editor.getCursor();
         leaf = this.imm.leaf;
       }
       const initial = await v.app.vault.read(file);
+      if (note) {
+        note.assertCurrent();
+        if (note.draft || initial!==note.original) throw Error(tr('原文已变化'));
+        editorMatches(v.app,file,initial);
+      }
       if (v.closed || v.epoch !== epoch) throw Error(tr('作品已切换'));
       release = this.cover(!entering);
       if (entering) leaf = workspace.getLeaf('tab');
@@ -86,8 +126,15 @@ class Writer {
         this.imm.space = new WritingSpace(this);
         v.root.hidden = true;
         v.doc.body.classList.add('ns-immersive-mode');
+        v.doc.documentElement.classList.add('ns-writing-window');
         const opts = { signal: cancel.signal };
         win.addEventListener('resize', () => this.fit(), opts);
+        const resume = () => {
+          if (v.doc.hidden || !this.imm) return;
+          this.editor?.cm?.requestMeasure?.();
+        };
+        win.addEventListener('focus', resume, opts);
+        v.doc.addEventListener('visibilitychange', resume, opts);
         v.doc.addEventListener('pointerdown', e => {
           if (this.space?.geometry?.overlay && !e.target.closest('.ns-flow-rail,.ns-flow-stage,.ns-ni-top,.modal-container,.ns-dialog')) this.space.hideDrawer();
           if (this.imm?.menu && !e.target.closest('.ns-flyout, .ns-menu-trigger, .modal-container')) this.closeMenu();
@@ -116,18 +163,24 @@ class Writer {
       if (!imm || v.closed) return;
       this.clearTimers(imm);
       const surface = leaf.view.containerEl.closest('.workspace-leaf') || leaf.view.containerEl;
-      if (imm.surface !== surface) imm.surface?.classList.remove('ns-writing-leaf', 'ns-fade');
-      imm.surface = surface;
+      if (imm.surface !== surface) {
+        imm.surface?.classList.remove('ns-writing-leaf', 'ns-fade');
+        imm.follow?.pause();
+        imm.surface = surface;
+        imm.follow = typewriter(this, imm);
+      }
+      imm.follow.pause();
       imm.surface.classList.add('ns-writing-leaf');
       markWritingPath(imm, surface);
       imm.doc = doc; imm.file = file; imm.dirty = false;
+      imm.note = note;
       imm.baseline = initial;
       this.closeMenu();
       imm.reading = false;
       v.lastDoc = doc; v.at = doc.chapter_no ?? null;
       const saved = v.settings.recent[v.activeProjectId];
-      const target = cursor || (saved?.path === doc.rel_path ? saved.cursor : null);
-      if (entering || wasReading) this.render();
+      const target = cursor || (!note && saved?.path === doc.rel_path ? saved.cursor : null);
+      if (entering || wasReading || note || wasNote) this.render();
       else {
         updateChapter(this);
         this.space.refresh('chapter');
@@ -169,7 +222,7 @@ class Writer {
   }
   remember() {
     const v = this.v, imm = this.imm;
-    if (!imm?.doc || imm.leaf.view?.file !== imm.file || !this.editor) return;
+    if (!imm?.doc || imm.note || imm.leaf.view?.file !== imm.file || !this.editor) return;
     v.settings.recent[v.activeProjectId] = { path: imm.doc.rel_path, cursor: this.editor.getCursor(), time: Date.now() };
     v.settings.lastProject = v.activeProjectId;
     v.plugin.saveSettings().catch(notify);
@@ -189,7 +242,7 @@ class Writer {
     const saved = needsSave ? await this.v.app.vault.read(imm.file) : disk;
     if (normal(saved) !== normal(this.editor.getValue())) throw Error(tr('保存未完成，编辑器将保持打开。'));
     imm.baseline = saved; imm.dirty = false;
-    this.v.updateCount(imm.doc, saved);
+    if (this.editorDoc) this.v.updateCount(this.editorDoc, saved);
     this.status(tr('已保存'));
   }
   changed(editor, info) {
@@ -199,14 +252,7 @@ class Writer {
     this.status(tr('保存中'));
     clearTimeout(imm.countTimer);
     imm.countTimer = setTimeout(() => this.updateStats(), 160);
-    if (this.options.typewriter && !imm.reading) {
-      clearTimeout(imm.centerTimer);
-      imm.centerTimer = setTimeout(() => {
-        if (this.imm !== imm || !editor.hasFocus()) return;
-        const cursor = editor.getCursor();
-        editor.scrollIntoView({ from: cursor, to: cursor }, true);
-      }, 75);
-    }
+    imm.follow?.update();
   }
   async saved(file) {
     const imm = this.imm;
@@ -218,7 +264,7 @@ class Writer {
       const matched = text.replace(/\r\n/g, '\n') === this.editor?.getValue().replace(/\r\n/g, '\n');
       if (matched || !imm.dirty) imm.baseline = text;
       if (matched) { imm.dirty = false; this.status(tr('已保存')); }
-      this.v.updateCount(imm.doc, text);
+      if (this.editorDoc) this.v.updateCount(this.editorDoc, text);
       this.updateStats();
     } catch (e) { this.status(tr('请核对文件')); }
   }
@@ -267,6 +313,11 @@ class Writer {
         kai:'"吴玉生行楷2.0", KaiTi, STKaiti, serif', native:'var(--font-text)' })[this.options.font],
     };
     for (const [k, val] of Object.entries(vars)) body.style.setProperty('--ns-write-' + k, val);
+    body.classList.toggle('ns-typewriter', !!this.options.typewriter && !imm.reading);
+    const follow = imm.root.querySelector('.ns-typewriter-toggle');
+    follow?.classList.toggle('is-on', !!this.options.typewriter);
+    follow?.setAttribute('aria-pressed', String(!!this.options.typewriter));
+    if (!this.options.typewriter || imm.reading) imm.follow?.pause();
     imm.root.classList.toggle('is-focus', focus);
     imm.root.classList.toggle('has-menu', !!imm.menu);
     imm.surface?.classList.toggle('ns-fade', !!this.options.fade);
@@ -281,6 +332,12 @@ class Writer {
       if (imm.root.querySelector('.ns-writing-actions')?.contains(this.v.doc.activeElement)) trigger?.focus({preventScroll:true});
     }
     imm.menu = null; imm.root.querySelector('.ns-flyout')?.remove(); this.fit();
+  }
+  async toggleTypewriter() {
+    this.options.typewriter=!this.options.typewriter;
+    this.fit();
+    this.editor?.focus();
+    await this.v.plugin.saveSettings();
   }
   async toggleFocus() {
     this.options.focus = !this.options.focus;
@@ -302,6 +359,7 @@ class Writer {
   async setReading(on) {
     const imm = this.imm;
     if (!imm || !!imm.reading === on) return;
+    if (on && imm.note) return this.returnToChapter();
     if (on) await this.flush();
     if (imm !== this.imm) return;
     imm.reading = on; imm.menu = null;
@@ -321,6 +379,7 @@ class Writer {
     if (this.space.wide) return this.space.restore();
     if (this.space.geometry?.overlay) return this.space.hideDrawer();
     if (this.imm.reading) return this.setReading(false);
+    if (this.imm.note) return this.returnToChapter();
     return this.exit();
   }
   keydown(e) {
@@ -339,7 +398,7 @@ class Writer {
       e.preventDefault(); e.stopPropagation(); return this.step(e.key === 'ArrowRight' ? 1 : -1);
     }
   }
-  clearTimers(imm) { clearTimeout(imm.countTimer); clearTimeout(imm.centerTimer); imm.readerCleanup?.(); }
+  clearTimers(imm) { clearTimeout(imm.countTimer); imm.follow?.pause(); imm.readerCleanup?.(); }
   unmount() {
     const imm = this.imm;
     if (!imm) return;
@@ -351,7 +410,8 @@ class Writer {
     imm.surface?.classList.remove('ns-writing-leaf', 'ns-fade');
     const { body } = this.v.doc;
     markWritingPath(imm, null);
-    body.classList.remove('ns-immersive-mode');
+    body.classList.remove('ns-immersive-mode','ns-typewriter');
+    this.v.doc.documentElement.classList.remove('ns-writing-window');
     for (const k of ['left','right','top','width','size','leading','font']) body.style.removeProperty('--ns-write-' + k);
     if (imm.ownsFullscreen && this.v.doc.fullscreenElement) this.v.doc.exitFullscreen().catch(() => {});
     this.v.root.hidden = false;

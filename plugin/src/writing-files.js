@@ -43,6 +43,27 @@ function renameWritingFiles(settings, oldPath, newPath, previous) {
     for (const group of Array.isArray(state?.groups)?state.groups:[]) update(group?.layout);
   }
   if (!Object.values(settings.writingSpaces || {}).some(s=>s?.previous===previous)) update(previous);
+  for (const [project,paths] of Object.entries(settings.linkedNotes || {})) {
+    if (!Array.isArray(paths)) continue;
+    const next = paths.map(moved);
+    if (next.some((key,i)=>key!==paths[i])) {
+      settings.linkedNotes[project]=[...new Set(next)];
+      changed=true;
+    }
+  }
+  const titles = settings.noteTitles || {};
+  for (const [id,title] of Object.entries(titles)) {
+    let pair;
+    try { pair=JSON.parse(id); } catch { continue; }
+    if (!Array.isArray(pair) || !isNotePath(pair[1])) continue;
+    const key=moved(pair[1]);
+    if (key===pair[1]) continue;
+    const next=noteDraftId(pair[0],key);
+    if (Object.hasOwn(titles,next)) continue;
+    titles[next]=title;
+    delete titles[id];
+    changed=true;
+  }
   const drafts=settings.writingDrafts;
   for (const {id,project,path,draft} of draftEntries(drafts)) {
     const key=moved(path);

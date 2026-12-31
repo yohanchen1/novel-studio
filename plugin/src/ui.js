@@ -110,9 +110,10 @@ function dialog(app, title, build, cls = '') {
   });
 }
 
-function actions(body, close, label, handler, cancel = tr('取消')) {
+function actions(body, close, label, handler, cancel = tr('取消'), alternate = null) {
   const row = div(body, 'ns-actions');
   button(row, cancel, '', () => close(null));
+  if (alternate) button(row,alternate.label,alternate.glyph,alternate.run,'ns-quiet ns-place-other');
   const ok = button(row, label, '', async () => {
     if (ok.disabled) return;
     ok.disabled = true;

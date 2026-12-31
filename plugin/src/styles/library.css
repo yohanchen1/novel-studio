@@ -185,3 +185,15 @@
   .ns-root .ns-page-heading .ns-add-book .ns-label { font-size:11px; }
   .ns-root .ns-line { flex-wrap:wrap; }
 }
+
+.ns-feature .ns-book-heading { display:flex; align-items:center; gap:8px; min-width:0; }
+.ns-feature .ns-book-heading .ns-rename-book { color:#f6f3ea; flex:none; background:transparent; border:0; }
+.ns-root .ns-book .ns-rename-book { position:absolute; right:30px; bottom:25px; width:28px; height:28px; color:var(--ns-muted); }
+.ns-root .ns-book .ns-book-name { padding-right:58px; }
+.ns-root .ns-books.is-list .ns-book .ns-rename-book { top:50%; transform:translateY(-50%); }
+.ns-root .ns-books.is-list .ns-book .ns-book-name { padding-right:26px; }
+.ns-root .ns-book .ns-rename-book:hover:not(:disabled) { color:var(--ns-accent); }
+@container main (max-width:345px) {
+  .ns-root .ns-books .ns-book .ns-rename-book { top:50%; bottom:auto; transform:translateY(-50%); right:24px; }
+  .ns-root .ns-books .ns-book .ns-book-name { padding-right:32px; }
+}

@@ -22,7 +22,7 @@ const defaults = {
   themePreset: 'dark', theme: palettes.dark, writing: WRITING,
   covers: {}, layouts: {}, recent: {}, sessions: {}, sessionInfoCache: {}, acpAgentId: '', fabPos: null, writingFabPos: null,
   agentByProject: {}, selectedSessions: {}, agentPreferences: {}, assistantPanel: { dock: true, width: 414 },
-  bookOrder: [], libraryStyle: 'shelf', chapterStyle: 'list', autoIndex: true,
+  bookOrder: [], bookTitles: {}, localBookIds: {}, linkedNotes: {}, noteTitles: {}, libraryStyle: 'shelf', chapterStyle: 'list', autoIndex: true,
 };
 
 const fallback = { mode: '小说', focus: '人物、情节与叙事', widgets: [
@@ -52,7 +52,7 @@ function loadSettings(data = {}) {
   const settings = { ...JSON.parse(JSON.stringify(defaults)), ...saved };
   settings.language = settings.language === 'en' ? 'en' : 'zh';
   for (const k of ['scanRoots', 'bookOrder', 'localBooks']) if (!Array.isArray(settings[k])) settings[k] = [...defaults[k]];
-  for (const k of ['layouts', 'covers', 'sessions', 'recent', 'writing', 'immersivePanels', 'immersiveWidths', 'sessionInfoCache',
+  for (const k of ['layouts', 'covers', 'bookTitles', 'localBookIds', 'linkedNotes', 'noteTitles', 'sessions', 'recent', 'writing', 'immersivePanels', 'immersiveWidths', 'sessionInfoCache',
     'writingSpaces', 'writingDrafts', 'agentByProject', 'selectedSessions', 'agentPreferences', 'assistantPanel']) {
     const value = saved[k];
     settings[k] = { ...defaults[k], ...(value && typeof value === 'object' && !Array.isArray(value) ? value : {}) };

@@ -12,6 +12,8 @@ npm run build
 npm run check
 npm --prefix plugin run test:ui
 node bench/agent/workspace.cjs --english
+node bench/agent/workspace.cjs --live
+node bench/agent/workspace.cjs --notes
 ```
 
 `verify` builds the plugin from `plugin/src/`, checks generated files and runs ESLint and the Node tests. UI checks use Playwright Core with a locally installed Chrome, Edge or Chromium. Set `CHROME_PATH` to the absolute executable path if detection fails.

@@ -4,6 +4,7 @@ const { MarkdownRenderer, Component } = require('obsidian');
 const { el, div, span, button, tool, icon } = require('./ui');
 const { detailOf } = require('./sessions');
 const { locateTarget } = require('./assistant-context');
+const { linkReferences } = require('./chat-links');
 const { renderProposal } = require('./chat-preview');
 const { widgetReply, actionLabels } = require('./layout');
 
@@ -25,6 +26,7 @@ class ChatLog {
     this.draw();
   }
   release() {
+    this.cancelPaint();
     this.scope?.unload(); this.scope=null;
     for (const m of this.a.messages) { m.node=m.row=null; }
   }
@@ -85,6 +87,7 @@ class ChatLog {
     Promise.resolve().then(()=>MarkdownRenderer.render(v.app,displayMarkdown(m.text),tmp,path,scope)).then(()=>{
       if (this.scope!==scope || m.node!==node || !node.isConnected) return;
       const stick=nearEnd(this.log);
+      linkReferences(v,tmp);
       node.replaceChildren(...tmp.childNodes);node.classList.add('markdown-rendered');
       if (stick) this.bottom();
     }).catch(()=>{ /* The plain text is still visible. */ });
@@ -105,7 +108,8 @@ class ChatLog {
       const details=el(row,'details','ns-tool-details');
       const summary=el(details,'summary','ns-fold-head');
       icon(summary,m.status==='completed'?'check':'wrench');
-      span(summary,'ns-fold-title',m.title || tr('工具调用'));
+      const title=m.title?.includes('studio_component_remove') ? tr('清理工作台卡片') : m.title;
+      span(summary,'ns-fold-title',title || tr('工具调用'));
       span(summary,'ns-tool-status',tr(statusText[m.status]) || m.status || '');
       if (m.detail) {
         icon(summary,'chevron-down'); el(details,'pre','ns-fold-detail',m.detail);
@@ -144,6 +148,9 @@ class ChatLog {
       });
       tool(controls,'quote',tr('引用这条回复'),()=>a.quote(m));
       const t=m.target;
+      if (!m.interrupted && !proposal && a.v.activeProject() && m.text?.trim()) {
+        button(controls,tr('审阅并放置'),'map-pin',()=>a.placeReply(m),'ns-quiet ns-place-reply');
+      }
       if (m.interrupted || m.readOnly || m.applied) return;
       if (proposal) {
         const label=tr('审阅') + ' · ' + tr(actionLabels[proposal.action]) + ' · ' + proposal.args.name;
@@ -181,7 +188,25 @@ class ChatLog {
       },'ns-quiet');
     }
   }
+  cancelPaint() {
+    if (this.paint != null) this.log?.ownerDocument.defaultView.cancelAnimationFrame(this.paint);
+    this.paint = null;
+  }
+  paintStream(m) {
+    if (!m.node || this.paint != null) return;
+    const win = this.log.ownerDocument.defaultView;
+    this.paint = win.requestAnimationFrame(() => {
+      this.paint = null;
+      if (!this.log || !m.node?.isConnected || this.stream !== m) return;
+      const stick = nearEnd(this.log);
+      const offset = m.node.firstChild?.length || 0;
+      m.node.firstChild?.appendData(m.text.slice(offset));
+      if (!m.node.firstChild) m.node.textContent=m.text;
+      if (stick) this.bottom();
+    });
+  }
   finishStream(interrupted=false) {
+    this.cancelPaint();
     const m=this.stream;
     if (!m) return;
     this.stream=null; m.streaming=false; m.interrupted=interrupted;
@@ -208,11 +233,10 @@ class ChatLog {
       const value=u.text ?? u.content?.text ?? u.content?.content?.text;
       if (!value) return;
       if (this.activity!==tr('回复中')) {this.activity=tr('回复中');this.a.update();}
-      const stick=nearEnd(this.log), turn=this.a.turn;
+      const turn=this.a.turn;
       const m=this.stream ||= this.add('assistant','',{streaming:true,target:turn?.target,readOnly:!!turn?.readOnly,applied:!!turn?.applied,design:turn?.design && !turn?.readOnly});
       m.text+=value;
-      if (m.node) m.node.append(value);
-      if (stick) this.bottom();
+      this.paintStream(m);
       return;
     }
     if (type==='plan') {

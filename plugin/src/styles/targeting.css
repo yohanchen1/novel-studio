@@ -56,3 +56,10 @@ body .ns-surface .ns-point-active, body.ns-immersive-mode .ns-writing-leaf .cm-c
 .ns-layout-entry .ns-source-result { color:var(--ns-accent); margin-top:6px; }
 .ns-history-status:not(:empty) { margin:12px 0; }
 .ns-dialog button.ns-history-more { width:100%; margin-top:10px; }
+
+.ns-review .ns-cleanup { padding:14px 16px; border:1px solid var(--ns-line); border-radius:10px; background:var(--ns-rail); }
+.ns-review .ns-cleanup-name { font:600 19px/1.5 var(--ns-title); color:var(--ns-text); overflow-wrap:anywhere; }
+.ns-review .ns-cleanup-scope { margin:14px 0 8px; font-weight:500; color:var(--ns-text); }
+.ns-review .ns-cleanup-text { white-space:pre-wrap; max-height:24vh; overflow:auto; overflow-wrap:anywhere; margin:5px 0 12px; color:var(--ns-text); }
+.ns-review .ns-actions button.ns-delete-card { background:#b34536; color:white; border:0; }
+.ns-review .ns-actions button.ns-delete-card:hover:not(:disabled) { background:#963827; color:white; }

@@ -19,6 +19,18 @@ test('English chapter folders and headings use the same local index', () => {
   assert.equal(documentInfo(file,'Worldbuilding/Maps.md','# Maps').doc_type,'setting');
 });
 
+test('moving a local project keeps its stable id', async()=>{
+  const root=path.resolve('vault');
+  const settings=loadSettings({localBooks:['first']});
+  let folder='first';
+  const db=new LocalIndex({settings,app:{vault:{adapter:{getBasePath:()=>root},
+    getAbstractFileByPath:key=>key===folder?{children:[]}:null}}});
+  const original=db.books()[0];
+  folder='second';
+  await db.run('project_relocate',{project:original.id,previous:original.root_path,root:path.join(root,folder)});
+  assert.equal(db.books()[0].id,original.id);
+  assert.equal(db.books()[0].name,'second');
+});
 test('a fresh installation indexes only the selected book and filters memory independently of the chapter', async () => {
   const files = new Map();
   const root = path.resolve('vault');

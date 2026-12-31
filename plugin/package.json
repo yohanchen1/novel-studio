@@ -1,7 +1,7 @@
 {
   "name": "novel-studio",
   "private": true,
-  "version": "3.6.2",
+  "version": "3.6.3",
   "scripts": {
     "build": "node build.cjs",
     "test": "node --test test/*.test.js",
@@ -13,6 +13,9 @@
     "demo": "node ../bench/agent/workspace.cjs --demo"
   },
   "devDependencies": {
+    "@codemirror/commands": "6.11.2",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.44.5",
     "esbuild": "0.25.12",
     "eslint": "10.17.0",
     "globals": "17.15.1",

@@ -214,7 +214,7 @@ function translate() {
   em.textContent = words.question[1];
   byId('question').replaceChildren(words.question[0], em);
   byId('home').href = project + (en ? '/blob/main/README.md' : '/blob/main/README.zh-CN.md');
-  byId('sample').href = project + '/releases/download/3.6.2/sample-book' + (en ? '-en' : '') + '.zip';
+  byId('sample').href = project + '/releases/download/3.6.3/sample-book' + (en ? '-en' : '') + '.zip';
   byId('transcript').href = project + '/blob/main/docs/film' + (en ? '.en' : '') + '.md#' + film;
   byId('download').href = file();
   byId('download').download = (studio ? 'Novel-Studio.' : 'Tideglass.') + lang + '.mp4';

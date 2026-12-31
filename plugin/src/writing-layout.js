@@ -28,6 +28,10 @@ function panelConfig(input) {
   } else if (!Object.hasOwn(systemPanels,kind)) return null;
   const panel = {kind,lane:typeof input.lane==='string' && Object.hasOwn(lanes,input.lane) ? input.lane : 'right'};
   if (['widget','note','data'].includes(kind)) panel.key = key;
+  if (kind==='note' && input.preview === true) {
+    panel.preview = true;
+    if (input.follow === true) panel.follow = true;
+  }
   if (input.collapsed) panel.collapsed = true;
   if (Number.isFinite(input.height)) panel.height = number(input.height,280,120,2000);
   if (input.frame) panel.frame = {
@@ -44,6 +48,10 @@ function layoutSnapshot(saved, panels = {}, widths = {}) {
     const panel = panelConfig(raw);
     if (!panel || seen.has(panelId(panel))) continue;
     seen.add(panelId(panel));
+    if (panel.preview && items.some(i=>i.preview)) {
+      delete panel.preview;
+      delete panel.follow;
+    }
     items.push(panel);
   }
   const side = (name,fallback) => ({

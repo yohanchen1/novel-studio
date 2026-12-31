@@ -1,9 +1,12 @@
 'use strict';
 const { tr, componentLabel } = require('./i18n');
-const { div, el, span, button, tool, field, enter, notify } = require('./ui');
+const { div, span, button, tool, field, enter, notify } = require('./ui');
 const { rowsOf } = require('./memory');
 const { count, chapterName } = require('./core');
 const { widgetType } = require('./layout');
+const { noteField }=require('./live-note');
+const { noteTools, previewMarkdown, showImages } = require('./note-tools');
+const { MarkdownRenderer, Component } = require('obsidian');
 const { materialCard } = require('./materials-card');
 const { editWidget } = require('./component-dialog');
 
@@ -59,13 +62,42 @@ function rhythmWidget(v, body, open) {
 }
 function noteWidget(v, w, body) {
   body.classList.add('ns-note-body');
-  const area = el(body, 'textarea', 'ns-note');
-  area.placeholder = tr('写下关于「') + componentLabel(w) + tr('」的想法…');
-  area.value = v.layout().notes?.[w.name] || '';
+  const source=()=>v.writer.imm?.file?.path || v.vaultRelOf('notes.md');
+  const area=noteField(v,body,'ns-note',v.layout().notes?.[w.name] || '',source,
+    tr('写下关于「') + componentLabel(w) + tr('」的想法…'));
   area.setAttribute('aria-label', componentLabel(w) + tr('笔记'));
   area.addEventListener('input', () => {
     if (body.isConnected) saveLocal(v, 'notes', w, area.value).catch(notify);
   });
+  const bar=noteTools(v,body,area,source,async()=>{
+    const scope = new Component();
+    scope.load();
+    const content=div(body,'ns-space-markdown markdown-rendered ns-quick-preview');
+    const back=tool(bar,'pencil',tr('编辑笔记'),()=>{
+      close();
+      area.focus();
+    });
+    const close=()=>{
+      scope.unload();
+      observer.disconnect();
+      back.remove();
+      content.remove();
+      area.hidden=false;
+      bar.classList.remove('is-preview');
+    };
+    const observer=new MutationObserver(()=>{ if (!content.isConnected) close(); });
+    observer.observe(v.doc.body,{subtree:true,childList:true});
+    bar.classList.add('is-preview');
+    area.hidden=true;
+    try {
+      const safe=previewMarkdown(v,source(),area.value);
+      await MarkdownRenderer.render(v.app,safe.markdown,content,source(),scope);
+      if (!content.isConnected) return;
+      showImages(v,content,safe.images);
+      for (const control of content.querySelectorAll('input,button')) control.disabled=true;
+    } catch (e) { close(); throw e; }
+  });
+  body.insertBefore ? body.insertBefore(bar,area) : body.appendChild(area);
   return area;
 }
 function widgetContent(v, w, body, context = {}) {
@@ -77,7 +109,7 @@ function widgetContent(v, w, body, context = {}) {
   if (w.type === 'notes') return noteWidget(v, w, body);
   if (w.type === 'motif') return motifWidget(v, w, body);
   if (w.type === 'rhythm') return rhythmWidget(v, body, context.open);
-  if (w.type === 'library') return materialCard(v, w, body, parent => noteWidget(v, w, parent), state => editWidget(v, w, state), context.open);
+  if (w.type === 'library') return materialCard(v, w, body, parent => noteWidget(v, w, parent), state => editWidget(v, w, state), context.preview, context.detach);
   const snapshot=div(body,'ns-memory-snapshot');
   div(snapshot, 'ns-detail', tr('正在回放…'));
   v.memory().then(mem => {

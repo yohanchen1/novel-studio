@@ -21,6 +21,9 @@ function promptBlocks(ctx, request, attachments) {
   if (ctx.arranging) lines.push('本轮仅排列写作面板。只用 studio_get_state 和 studio_space_arrange。工具不可用时，简述如何手动拖动，不要声称已应用。');
   if (!ctx.arranging && ctx.at!=null) lines.push('时序上限 at='+ctx.at+'。可用 studio_memory、studio_search 检索本书，勿引用此后章节。');
   if (ctx.line!=null) lines.push('光标或选区起始行 '+ctx.line);
+  if (ctx.project && !ctx.arranging && !ctx.design && !ctx.readOnly) lines.push(
+    '只有作者明确要求删除工作台卡片时，才可提出 studio_component_remove。清理会移除卡片及其手写笔记，关闭面板只改变写作布局。逐张标明卡片名称和操作，若作者拒绝或仅关闭面板，立即停止清理。',
+    '需要写入多份资料时，按文件分段给出可直接使用的正文，作者可用「审阅并放置」逐段选择文件、光标或新笔记。不要请求绕过审阅，也不要自行写入作品文件夹。');
   if (ctx.project && !ctx.arranging) lines.push('设定、大纲和其他资料用 studio_library_list 按文件夹和 query 检索，studio_library_read 按 rel_path 读取。CLI 为 novel-studio library-list 和 library-read。引用时写明相对路径。资料可能涉及后续剧情，遵守时序限制。');
   if (ctx.design || t?.widget?.type==='library') lines.push(
     '每本书都内置「作品相关」，在写作页右栏打开。调整本书范围时只更新 source，无需新增组件。',

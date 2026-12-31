@@ -4,9 +4,9 @@
 
 ## Get started
 
-1. Download [Novel Studio 3.6.2](https://github.com/yohanchen1/novel-studio/releases/download/3.6.2/novel-studio-3.6.2.zip). Place the enclosed `novel-studio` folder in `.obsidian/plugins/` in a test vault. The `.obsidian/plugins/novel-studio/` directory should directly contain `main.js`, `manifest.json` and `styles.css`.
+1. Download [Novel Studio 3.6.3](https://github.com/yohanchen1/novel-studio/releases/download/3.6.3/novel-studio-3.6.3.zip). Place the enclosed `novel-studio` folder in `.obsidian/plugins/` in a test vault. The `.obsidian/plugins/novel-studio/` directory should directly contain `main.js`, `manifest.json` and `styles.css`.
 2. Reload Obsidian and enable Novel Studio in **Settings → Community plugins**. For English, open **Settings → Novel Studio → 界面语言** and select **English**. The workspace updates immediately. Reload the plugin to update command names and ribbon tooltips.
-3. Extract [Tideglass](https://github.com/yohanchen1/novel-studio/releases/download/3.6.2/sample-book-en.zip) at the root of your test vault. In the command palette, run **Open Novel Studio workspace**. Choose **Add book → Add existing book**, enter `Tideglass` as the book folder and click **Add to library**. The preview should count six Markdown files.
+3. Extract [Tideglass](https://github.com/yohanchen1/novel-studio/releases/download/3.6.3/sample-book-en.zip) at the root of your test vault. In the command palette, run **Open Novel Studio workspace**. Choose **Add book → Add existing book**, enter `Tideglass` as the book folder and click **Add to library**. The preview should count six Markdown files.
 4. Open chapter two, *The Gauge*. In **Story memory**, search for `mallet` with **Whole book · Latest** selected. Cen Lu thinks someone offshore struck the post. Switch to **Through chapter 1** and click **Show quote**. The original sentence mentions three knocks. Who made them?
 5. Open **References → Worldbuilding → Tide Clock**. Three strikes mean the water has reached the white mark. Read the first paragraph of chapter two again. Where is that mark now? Press `F8` to hide the panels and write the next line.
 
@@ -75,7 +75,10 @@ The index drops records beyond the cutoff, then keeps the latest state, relation
 | Keep a reference beside the draft | **References** lists the current book's files by folder. The **Notes** tab keeps the component's original note. Every book has this panel with its own scope. |
 | Work with several notes | In **Panels & notes**, choose a sidebar or floating window. Check files under **Book files** or **Vault notes**. Drag the handles to reorder or resize. Choose **Save layout** to recall that arrangement. |
 | Check a character's knowledge | **Chapter memory** follows the active chapter's events and character states. **Story memory** has an independent cutoff and filters for people, events, relationships and beliefs. |
-| Revise a reference | Click the pencil in a note, then press `Ctrl + S` or `⌘ + S` to update the file. “Draft saved” means the panel still holds a draft. |
+| Edit a note | Type in the panel, paste or drop an image and press `Ctrl + S` or `⌘ + S` to save immediately. “Draft saved” means the plugin still holds a draft. |
+| Reuse a panel | Click the pin to follow your next selection, even after moving the panel. Click again to keep this note open. |
+| File a card | Drag a note card by its handle onto **References** or a folder inside it. Review the Markdown copy and choose its name. |
+| Remove a note | Check the name and action in the trash dialog. Files move to the vault’s `.trash`. For cards, choose whether to clear the text or remove the card. The × closes the panel. |
 | Keep writing | `Alt + ←` / `Alt + →` switch chapters. `F8` hides or restores the panels. `Esc` closes an expanded view before leaving writing mode. |
 | Ask about a selection | `Alt + Shift + K` opens a read-only question. Check the reference and send when ready. |
 | Request a targeted edit | With an optional assistant configured, select text in the book and press `Alt + K`. Check the target and references, send your request, then review the proposal. |
@@ -126,6 +129,6 @@ Check whether focus mode is on. Use **References** in the top bar or check **Sto
 
 </details>
 
-[Release & checksums](https://github.com/yohanchen1/novel-studio/releases/tag/3.6.2) · [Build, test and render](../DEVELOPMENT.en.md) · [Report an issue](https://github.com/yohanchen1/novel-studio/issues/new) · [MIT](../LICENSE) · [Third-party notices](../THIRD_PARTY_NOTICES.txt)
+[Release & checksums](https://github.com/yohanchen1/novel-studio/releases/tag/3.6.3) · [Build, test and render](../DEVELOPMENT.en.md) · [Report an issue](https://github.com/yohanchen1/novel-studio/issues/new) · [MIT](../LICENSE) · [Third-party notices](../THIRD_PARTY_NOTICES.txt)
 
 For bug reports, include the plugin and Obsidian versions, operating system, reproduction steps and a fictional example. Please keep manuscripts, chats and connection credentials private.

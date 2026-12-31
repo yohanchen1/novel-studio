@@ -4,9 +4,9 @@
 
 ## 安装与试写
 
-1. 下载 [Novel Studio 3.6.2](https://github.com/yohanchen1/novel-studio/releases/download/3.6.2/novel-studio-3.6.2.zip)。将压缩包里的整个 `novel-studio` 文件夹放进测试库的 `.obsidian/plugins/`。打开 `.obsidian/plugins/novel-studio/`，确认其中直接包含 `main.js`、`manifest.json` 和 `styles.css` 三个文件。
+1. 下载 [Novel Studio 3.6.3](https://github.com/yohanchen1/novel-studio/releases/download/3.6.3/novel-studio-3.6.3.zip)。将压缩包里的整个 `novel-studio` 文件夹放进测试库的 `.obsidian/plugins/`。打开 `.obsidian/plugins/novel-studio/`，确认其中直接包含 `main.js`、`manifest.json` 和 `styles.css` 三个文件。
 2. 重新加载 Obsidian，在 **设置 → 第三方插件** 启用 Novel Studio。想换语言，可到 **设置 → Novel Studio → 界面语言**。工作室会立即更新，重载插件后命令和侧栏提示也会更新。
-3. 把[样书《潮汐温室》](https://github.com/yohanchen1/novel-studio/releases/download/3.6.2/sample-book.zip)解压到测试库根目录。打开命令面板，运行 **打开 Novel Studio 创作空间**，选 **添加作品 → 添加已有作品**。在作品文件夹填 `潮汐温室`，点 **加入作品库**。预览应显示 6 份 Markdown 文档。
+3. 把[样书《潮汐温室》](https://github.com/yohanchen1/novel-studio/releases/download/3.6.3/sample-book.zip)解压到测试库根目录。打开命令面板，运行 **打开 Novel Studio 创作空间**，选 **添加作品 → 添加已有作品**。在作品文件夹填 `潮汐温室`，点 **加入作品库**。预览应显示 6 份 Markdown 文档。
 4. 打开第二章《潮尺》。在右栏 **全局记忆** 搜 `木槌`，保持「全书 · 最新」，就能看到岑露以为有人在堤外敲木桩。把时间切到「截至第 1 章」，点 **查看引文**。那时的原句只写了三声响。
 5. 在 **作品相关 → 设定集** 打开 **潮汐钟**。规则说，水升到白线才会连响三次。再看第二章，白线已经沉到水下了。按 `F8` 收起面板，接着写你的解释。
 
@@ -75,7 +75,10 @@
 | 边写边翻设定 | **作品相关** 自动汇集本书资料。「资料」按文件夹列出文件，「笔记」保留原来的组件笔记。每部作品都有这个入口，资料范围按书保存。 |
 | 同时开几份笔记 | 在 **组件与笔记** 选择左栏、右栏或浮窗，再勾选 **本书文稿** 或 **全库笔记** 中的文件。拖动面板手柄排序，拖边缘调大小。用 **保存组合** 记住布局。 |
 | 只看主角当时知道的事 | **章节记忆** 跟着当前章显示事件和人物状态。**全局记忆** 可以独立选时间点，再按人物、事件、关系或认知筛选。 |
-| 修改一份设定 | 点笔记面板的铅笔。`Ctrl + S` 或 `⌘ + S` 写回该笔记。看到“草稿已保留”时，改动还在插件草稿中。 |
+| 修改一份设定 | 打开笔记直接编辑，粘贴或拖入图片。按 `Ctrl + S` 或 `⌘ + S` 立即保存。看到“草稿已保留”时，改动还在插件草稿中。 |
+| 复用面板 | 点图钉，下一次选择资料时就在这个面板切换。移到另一侧或浮窗后仍然跟随。再点一次保留当前笔记。 |
+| 收录卡片 | 按住笔记卡片的手柄拖到 **作品相关** 或其中的文件夹。确认名称和内容后生成 Markdown 副本。 |
+| 删除笔记 | 点垃圾桶，核对名称和操作后确认。文件会移到知识库的 `.trash`。卡片可清空文字或移除整张卡片。点 × 只关闭面板。 |
 | 保持写作节奏 | `Alt + ←` / `Alt + →` 切章。`F8` 收起或恢复面板。`Esc` 可先退出展开阅读，再退出写作。 |
 | 询问选中的内容 | `Alt + Shift + K` 打开只读提问。核对引用后再发送。 |
 | 只请助手改一段 | 配好可选助手后，选中本书的正文或笔记文字，按 `Alt + K` 指定目标。检查引用和选区，发送后审阅修改提案。 |
@@ -126,6 +129,6 @@
 
 </details>
 
-[版本与校验文件](https://github.com/yohanchen1/novel-studio/releases/tag/3.6.2) · [构建、测试和制作演示](../DEVELOPMENT.md) · [报告问题](https://github.com/yohanchen1/novel-studio/issues/new) · [MIT](../LICENSE) · [第三方许可](../THIRD_PARTY_NOTICES.txt)
+[版本与校验文件](https://github.com/yohanchen1/novel-studio/releases/tag/3.6.3) · [构建、测试和制作演示](../DEVELOPMENT.md) · [报告问题](https://github.com/yohanchen1/novel-studio/issues/new) · [MIT](../LICENSE) · [第三方许可](../THIRD_PARTY_NOTICES.txt)
 
 报告问题时请用虚构片段复现，附插件和 Obsidian 版本、操作系统及操作步骤。请勿上传自己的稿件、聊天记录或连接凭据。

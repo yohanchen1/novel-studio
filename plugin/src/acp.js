@@ -174,11 +174,15 @@ class Channel {
     const u = event.update || event, type = u.type || u.sessionUpdate;
     const sid = event.sessionId || u.sessionId;
     if (sid && (this.session || this.restoring) && sid !== (this.session || this.restoring)) return;
-    if (type==='process_error' && this.session) {
+    if (type==='process_error' && this.session && !this.connecting) {
       const reason=message(u.error?.message || u.error?.title || u.error?.originalError || tr('助手进程已断开'));
-      if (this.owner.busy) this.owner.stop?.(true);
+      const busy = this.owner.busy;
+      if (busy) this.owner.stop?.(true);
       else this.disconnect();
-      this.error=reason;this.changed();return;
+      this.error=reason;
+      this.changed();
+      this.owner.resumeConnection?.(true);
+      return;
     }
     if (type === 'available_commands_update') this.commands = u.commands || u.availableCommands || [];
     else if (type === 'usage_update') this.usage = {size:u.size,used:u.used,cost:u.cost};
@@ -205,13 +209,19 @@ class Channel {
     }
     const key = this.connectedKey = this.key, id = ++this.id;
     this.fallback = null; this.error = null; this.replayed = [];this.missingModel=null;
-    const pending = this.start(id,key).catch(e => {
+    let timer;
+    const timeout = new Promise((_,reject) => {
+      timer = setTimeout(()=>reject(Error(tr('连接超时，请重试原会话'))),45000);
+    });
+    const pending = Promise.race([this.start(id,key), timeout]).catch(e => {
       if (this.id === id) {
         this.error = message(e);
+        this.id++;
         this.release(false);
       }
       throw e;
     }).finally(() => {
+      clearTimeout(timer);
       if (this.connecting === pending) { this.connecting = null; this.changed(); }
     });
     this.connecting = pending; this.changed();

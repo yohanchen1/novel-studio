@@ -7,6 +7,29 @@ const { sourceLabel } = require('./materials');
 const { quickActions, locateTarget, wantsComponent, wantsArrangement } = require('./assistant-context');
 const menus = require('./chat-pickers');
 
+const approvals = {
+  ask:['请求批准','每次写入前查看修改。'],
+  edits:['默认接受修改','自动应用指定的文字修改，保留撤销快照。'],
+  full:['完全控制','自动应用本书文字和组件布局。清理卡片仍需确认。'],
+};
+function chooseApproval(a) {
+  const generation=a.generation;
+  return dialog(a.v.app,tr('本次会话的操作权限'),(body,close)=>{
+    for (const [id,[name,detail]] of Object.entries(approvals)) {
+      const row=button(body,'',a.approval===id?'check':'circle',()=>{
+        if (a.generation===generation && !a.busy && !a.changing) {
+          a.approval=id;
+          a.update();
+        }
+        close();
+      },'ns-option ns-approval-choice');
+      const text=div(row,'ns-grow');
+      div(text,'ns-line-title',tr(name));
+      div(text,'ns-detail',tr(detail));
+    }
+    div(body,'ns-detail',tr('仅限当前作品。外部文件和网络权限由 Agent Client 管理。'));
+  });
+}
 const title = (b,text) => { b.title=text; b.setAttribute('aria-label',text); };
 function chip(parent,label,glyph,run,remove) {
   const line=div(parent,'ns-chip-set');
@@ -73,13 +96,19 @@ function updateMode(a) {
   const design = a.turn ? ctx.design : wantsComponent(ctx,a.draft);
   const arranging = a.turn ? ctx.arranging : wantsArrangement(ctx,a.draft);
   const mode = ctx.readOnly ? tr('只读') : arranging ? tr('排列面板') : design ? tr('新增组件') : tr('提案');
+  const level=ctx.readOnly || !Object.hasOwn(approvals,a.approval) ? 'ask' : a.approval;
+  const approval=approvals[level];
+  a.approvalButton.disabled=!!(a.busy || a.changing || !ctx.project || ctx.readOnly);
+  a.approvalButton.dataset.approval=level;
+  a.approvalButton.querySelector('.ns-label').textContent=tr(approval[0]);
+  title(a.approvalButton,tr(approval[0])+' · '+tr(approval[1]));
   if (a.mode.dataset.scope === mode) return;
   a.mode.dataset.scope = mode;
   a.mode.querySelector('.ns-label').textContent=mode;
   a.mode.setAttribute('aria-pressed',String(!!ctx.readOnly));
   title(a.mode,ctx.readOnly?tr('本轮 Studio Bridge 只读，点击允许提交提案'):arranging?
     tr('本轮只允许提议排列写作面板，点击切换只读提问'):design?
-    tr('本轮只允许提议新增一张卡片，点击切换只读提问'):tr('Studio Bridge 修改需审阅，点击切换只读提问'));
+    tr('本轮只允许提议新增一张卡片，点击切换只读提问'):tr('点击切换只读提问'));
 }
 function drawOptions(a) {
   if (!a.panel) return;
@@ -95,8 +124,12 @@ function drawOptions(a) {
   title(a.model,tr('模型 · ')+[selected(model)?.group,label].filter(Boolean).join(' / ')+(live?'':tr('（上次配置，连接后核对）')));
   a.model.dataset.id=model?.id || '';
   const bar=a.optionsBar;
-  bar.replaceChildren();
-  for (const item of rest) {
+  const signature=JSON.stringify(rest.map(item=>[item.id,item.label,item.value,selected(item)?.label]));
+  if (bar.dataset.signature!==signature) {
+    bar.dataset.signature=signature;
+    bar.replaceChildren();
+  }
+  if (!bar.childElementCount) for (const item of rest) {
     const b=button(bar,selected(item)?.label || item.label,'',()=>menus.settings(a,item.id),'ns-quiet');
     b.disabled=a.busy || a.changing;
     title(b,item.label+' · '+(selected(item)?.label || tr('选择')));
@@ -240,6 +273,7 @@ function build(a) {
   a.quick=div(foot,'ns-quick');
   bindComposer(a,foot);
   const config=div(foot,'ns-config-line');
+  a.approvalButton=button(config,tr('请求批准'),'shield-check',()=>chooseApproval(a),'ns-quiet ns-review-mode');
   a.model=button(config,tr('选择模型'),'box',()=>menus.settings(a,a.model.dataset.id),'ns-quiet ns-model');
   icon(a.model,'chevron-down');
   a.optionsBar=div(config,'ns-acp-options');

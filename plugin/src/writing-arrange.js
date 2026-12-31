@@ -73,7 +73,8 @@ async function reviewArrangement(v,args,signal) {
   review.lock=true;
   let cancel;
   try {
-    const ok=await dialog(v.app,tr('预览写作布局'),(body,close,modal)=>{
+    const automatic=v.assistant?.turn?.approval==='full' && !v.assistant.turn.readOnly;
+    const ok=automatic || await dialog(v.app,tr('预览写作布局'),(body,close,modal)=>{
       review.modal=modal;
       div(body,'ns-review-source',v.activeProject().name+' · Studio Bridge');
       diagram(div(body,'ns-review-content'),space,after,before);
@@ -94,7 +95,7 @@ async function reviewArrangement(v,args,signal) {
       }
       throw error;
     }
-    return {status:'applied',target:tr('我的布局')};
+    return {status:'applied',target:tr('我的布局'),...(automatic?{automatic:true}:{})};
   } finally {
     if (cancel) signal?.removeEventListener('abort',cancel);
     review.modal=null;review.lock=false;

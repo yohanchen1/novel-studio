@@ -1,7 +1,8 @@
 'use strict';
 const { tr, componentLabel } = require('./i18n');
+const { clearCardNote }=require('./note-removal');
 const { pointWidget } = require('./assistant-context');
-const { div, el, span, icon, button, tool, drag, confirmAction, empty, notify, check } = require('./ui');
+const { div, el, span, icon, button, tool, drag, empty, notify, check } = require('./ui');
 const { definitions, changeLayout, knownType, widgetType, arrange } = require('./layout');
 const { timelineSelect } = require('./memory');
 const { clamp, chapterName } = require('./core');
@@ -40,11 +41,8 @@ function renderComponents(v, page) {
     if (w.global) tool(row,'sliders-horizontal',tr('设置本书资料范围'),()=>editWidget(v,w));
     if (!w.builtin) {
       tool(row, 'pencil', tr('编辑组件'), () => editWidget(v, w));
-      tool(row, 'trash-2', tr('移除组件'), async () => {
-        if (await confirmAction(v.app, tr('移除「') + componentLabel(w) + '」', tr('将一并移除这张卡片上的内容。可在修改记录中撤销。'), tr('移除'))) {
-          await v.review.layout('remove', { name: w.name }, null, true);
-        }
-      });
+      tool(row, 'trash-2', tr('清理工作台卡片')+' · '+componentLabel(w),
+        ()=>v.review.layout('remove', {name:w.name},null,false,tr('本地操作')));
     }
     const cb = check(row, '', w.enabled, async value => { await update(v, 'toggle', { name: w.name, value }); v.render(); });
     cb.setAttribute('aria-label', tr('启用') + componentLabel(w));
@@ -103,6 +101,7 @@ function renderDesk(v, page) {
     });
     const ask=tool(bar,'sparkles',tr('指定这张卡片或笔记选区'),pointWidget(v.assistant,box,w),'ns-point-button');
     ask.onmousedown=e=>e.preventDefault();
+    if (w.type==='notes') tool(bar,'trash-2',tr('删除笔记')+' · '+componentLabel(w),()=>clearCardNote(v,w),'ns-card-trash');
     tool(bar, w.collapsed ? 'chevron-down' : 'chevron-up', w.collapsed ? tr('展开') : tr('收起'), async () => {
       await update(v, 'collapse', { name: w.name, value: !w.collapsed }); v.render();
     });

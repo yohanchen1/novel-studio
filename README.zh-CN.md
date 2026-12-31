@@ -4,7 +4,7 @@
 
 在 Obsidian 里写长篇小说。正文留在中间，章节目录、人物记忆和设定笔记可以拖到两侧，也可以浮在纸面上。每本书都能保存几套布局。
 
-[下载插件](https://github.com/yohanchen1/novel-studio/releases/download/3.6.2/novel-studio-3.6.2.zip) · [下载样书](https://github.com/yohanchen1/novel-studio/releases/download/3.6.2/sample-book.zip) · [看完整视频（48 秒）](https://yohanchen1.github.io/novel-studio/?film=studio&lang=zh)
+[下载插件](https://github.com/yohanchen1/novel-studio/releases/download/3.6.3/novel-studio-3.6.3.zip) · [下载样书](https://github.com/yohanchen1/novel-studio/releases/download/3.6.3/sample-book.zip) · [看完整视频（48 秒）](https://yohanchen1.github.io/novel-studio/?film=studio&lang=zh)
 
 [![把章节目录拖到左栏，将全局记忆放在下方，再把设定笔记拖成浮窗。点击播放完整视频。](./media/arrange.zh.webp)](https://yohanchen1.github.io/novel-studio/?film=studio&lang=zh)
 
@@ -36,7 +36,7 @@
 
 适用于 Obsidian 桌面版 1.5.0 及以上。
 
-**社区插件市场安装**（上架审核中，通过前请先手动安装）：
+**社区插件市场安装**
 
 1. 打开 **设置 → 第三方插件**，选择 **浏览**。
 2. 搜索 **Novel Studio**，安装并启用。
@@ -49,6 +49,10 @@
 ## 使用
 
 在沉浸写作中，点章节搜索框旁的 **＋** 新建章节。点顶部章名或目录行右侧的铅笔修改标题，原文件路径保持不变。
+
+点书名旁的铅笔，同时修改书名和作品文件夹。在 **作品相关** 打开笔记即可直接编辑、粘贴图片。开启 **打字机居中** 后，光标到达页面中部才开始跟随。
+
+选中助手回复中的一段，点 **审阅并放置**，选择章节、已有笔记或新文件，预览后再写入。[助手权限设置](./INTEGRATIONS.md)
 
 在 **设置 → Novel Studio** 中切换中英文、预览主题、调整排版与侧栏宽度，并查看当前记忆模式。外部引擎的改动在重载插件后生效。
 

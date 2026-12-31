@@ -26,7 +26,15 @@ The film uses a local scripted agent. To try a live one, enable Agent Client in 
 
 Reject a suggestion and check that the original is intact. After accepting a replacement use **Review undo** to compare it with the last version. If the file or selected text has changed, read it again and choose a fresh target. A warning about a missing quote means a `novel_memory` entry still needs checking. Editing the body leaves the saved quote alone.
 
-**Permissions**　Novel Studio reviews proposals sent through the Bridge and replies you choose to apply. An external agent may have other file, terminal or network privileges. Check those permissions in Agent Client and in the agent itself. Inspect the context preview, session history and attachments. Reference notes and previous conversations may reveal later events. Canceling a request cannot recall content already sent.
+Use the shield in the assistant to choose how Studio Bridge handles changes in this conversation.
+
+- **Request approval** opens a review before each write.
+- **Accept edits** applies targeted text changes and keeps a revision for undo.
+- **Full control** also allows changes to the current book’s text, panels and layout. Removing a card still requires confirmation.
+
+Read-only questions disable writes. New conversations start with **Request approval**.
+
+**Permissions** An external agent may have other file, terminal or network privileges. Check those permissions in Agent Client and in the agent itself. Inspect the context preview, session history and attachments. Reference notes and previous conversations may reveal later events. Canceling a request cannot recall content already sent.
 
 [Prompt construction](./plugin/src/prompt.js) · [Target scope](./plugin/src/targets.js) · [Review flow](./plugin/src/review.js)
 
@@ -89,9 +97,11 @@ node bridge/ns.js state --json
 node bridge/ns.js space-arrange --project BOOK_ID --left chapters,globalMemory --right widget:作品相关
 ```
 
-The example uses the built-in reference panel's stable ID, including in the English interface. Each panel can appear once. Notes and unlisted panels stay open. The layout tool does not accept file paths. The writer sees a diagram and can reject the change. If the book or layout changes during review, request a fresh preview. **Layouts → Restore previous layout** restores the preceding arrangement.
+The example uses the built-in reference panel's stable ID, including in the English interface. Each panel can appear once. Notes and unlisted panels stay open. The layout tool does not accept file paths. With approval required, the writer sees a diagram and can reject the change. If the book or layout changes during review, request a fresh preview. **Layouts → Restore previous layout** restores the preceding arrangement.
 
 ## Rust engine
+
+Rebuild an external engine from this release before renaming a book. The `project_relocate` operation updates the folder path and preserves the project ID.
 
 The default Markdown records travel with the book. For structured updates across processes, the optional local engine maintains its own library and database. **Switching to SQLite does not import `novel_memory` records.**
 

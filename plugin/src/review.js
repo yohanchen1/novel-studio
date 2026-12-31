@@ -6,6 +6,8 @@ const { digest, difference, validateFile, validateNote, checkedContent, editorMa
 const { changeLayout, definitions, widgetType, actionLabels } = require('./layout');
 const { isLibraryDoc, widgetDocuments, sourceLabel } = require('./materials');
 const { layoutChanges, restoreLayout } = require('./layout-history');
+const { placeContent } = require('./placement');
+const { lanes } = require('./writing-layout');
 const { noteDraftId } = require('./writing-files');
 
 function reviewContext(edit) {
@@ -91,6 +93,28 @@ function renderLayoutDiff(parent, project, edit, docs) {
   }
 }
 
+function cleanupDetails(parent,v,layout,name) {
+  const card=definitions(v.activeProject(),layout).find(w=>w.name===name);
+  const space=v.writer?.space?.state || v.settings.writingSpaces?.[v.activeProjectId];
+  const hasCard=state=>state?.items?.find(i=>i.kind==='widget' && i.key===name);
+  const item=hasCard(space);
+  const groups=(space?.groups || []).filter(g=>hasCard(g.layout)).map(g=>g.name);
+  const info=div(parent,'ns-cleanup');
+  div(info,'ns-cleanup-name',name);
+  div(info,'ns-detail',[tr('工作台'),widgetType(card?.type)[0],card?.enabled ? tr('显示') : tr('停用')].join(' · '));
+  if (item) div(info,'ns-detail',tr('沉浸写作')+' · '+tr(lanes[item.lane]));
+  if (groups.length) div(info,'ns-detail',tr('涉及的布局组合')+' · '+groups.join('、'));
+  if (hasCard(space?.previous)) div(info,'ns-detail',tr('也会从上一次布局移除'));
+  const text=layout.notes?.[name] || layout.queries?.[name];
+  const label=layout.notes?.[name]?tr('卡片笔记'):tr('追踪词');
+  div(info,'ns-cleanup-scope',tr('删除这张卡片及其布局记录。正文和资料文件保留。'));
+  if (text) {
+    div(info,'ns-kicker',tr('一起清理的内容')+' · '+label+' · '+count(Array.from(text).length)+tr(' 字'));
+    div(info,'ns-cleanup-text',text);
+  } else div(info,'ns-detail',tr('这张卡片没有手写内容。'));
+  div(info,'ns-detail',tr('删除后可在修改记录中恢复卡片及内容。'));
+}
+
 class Review {
   constructor(view) { this.view = view; }
 
@@ -98,7 +122,7 @@ class Review {
   get busy() { return !!this.lock; }
 
   // Hold a single review across the complete transaction, including rollback.
-  async propose({ kind, target, edit, origin, signal, undoOf, file, doc, trusted = false, compose, preview }) {
+  async propose({ kind, target, edit, origin, signal, undoOf, file, doc, trusted = false, compose, preview, redirect, cleanup, clearNote, automatic=false }) {
     if (this.busy) throw Error(tr('已有待审修改，请先完成当前审阅'));
     if (edit.before === edit.after) throw Error(tr('没有变化'));
     const v = this.view, p = v.activeProject(), app = v.app;
@@ -119,11 +143,35 @@ class Review {
     check();
     this.lock = true;
     try {
-      const title = kind === 'note' ? tr('审阅笔记修改') : kind === 'material' ? tr('审阅资料修改') : file ? tr('审阅正文修改') : tr('审阅工作台修改');
-      const approved = trusted || await dialog(app, undoOf ? tr('还原快照') : title, (body, close, modal) => {
+      const title = clearNote ? tr('删除笔记') : cleanup ? tr('清理工作台卡片') : kind === 'note' ? tr('审阅笔记修改') : kind === 'material' ? tr('审阅资料修改') : file ? tr('审阅正文修改') : tr('审阅工作台修改');
+      const approved = trusted || automatic || await dialog(app, undoOf ? tr('还原快照') : title, (body, close, modal) => {
         this.modal = modal;
-        div(body, 'ns-review-source', '《' + p.name + '》　' + target + '　·　' + origin);
+        div(body, 'ns-review-source', '《' + p.name + '》　' + (cleanup ? '' : target + '　·　') + origin);
         const content = div(body, 'ns-review-content');
+        if (clearNote) {
+          const before=JSON.parse(edit.before);
+          const card=definitions(p,before).find(w=>w.name===clearNote);
+          const canRemove=card && !card.builtin && card.type==='notes';
+          div(content,'ns-cleanup-name',clearNote);
+          div(content,'ns-cleanup-scope',canRemove
+            ?tr('清空笔记会保留卡片。删除整张卡片会同时移除布局中的面板。两种操作都可在修改记录中撤销。')
+            :tr('只清空这张卡片的笔记，保留卡片和资料文件。可在修改记录中撤销。'));
+          div(content,'ns-cleanup-text',before.notes[clearNote]);
+          const remove=canRemove?{label:tr('删除卡片及内容'),glyph:'trash-2',run:()=>close({remove:true})}:null;
+          const clear=actions(body,close,tr('清空笔记'),()=>close(true),tr('保留笔记'),remove);
+          clear.classList.add('ns-delete-card');
+          return;
+        }
+        if (cleanup) {
+          cleanupDetails(content,v,JSON.parse(edit.before),cleanup);
+          const space=v.writer?.space;
+          const item=space?.state.items.find(i=>i.kind==='widget' && i.key===cleanup);
+          const hide=item?{label:tr('仅关闭写作面板'),glyph:'panel-right-close',run:()=>close({hide:true})}:null;
+          const remove=actions(body,close,tr('删除卡片及内容'),()=>close(true),tr('保留卡片'),hide);
+          remove.classList?.add('ns-delete-card');
+          signal?.addEventListener('abort',()=>close(false),{once:true});
+          return;
+        }
         const facts=kind==='text' && file ? app.metadataCache?.getFileCache?.(file)?.frontmatter?.novel_memory : null;
         const draw = () => {
           content.replaceChildren();
@@ -142,7 +190,12 @@ class Review {
           field.rows = 4;
         }
         div(body, 'ns-detail', tr('接受后创建本地快照。若原内容有变化，此操作将取消。'));
-        const accept = actions(body, close, undoOf ? tr('确认还原') : tr('接受修改'), () => close(true), tr('拒绝'));
+        const other=redirect && !undoOf ? {label:tr('选择其他位置'),glyph:'map-pin',run:()=>{
+          const text=field ? field.value : redirect;
+          if (!text.trim()) throw Error(tr('请输入要放置的文字'));
+          close({text});
+        }} : null;
+        const accept = actions(body, close, undoOf ? tr('确认还原') : tr('接受修改'), () => close(true), tr('拒绝'),other);
         if (field) field.oninput = () => {
           try {
             const next = compose.build(field.value);
@@ -153,7 +206,26 @@ class Review {
         signal?.addEventListener('abort', () => close(false), { once: true });
       }, 'ns-review');
       this.modal = null;
-      if (!approved) return { status: 'rejected' };
+      if (!approved) return cleanup ? {status:'rejected',target:cleanup,cleanup:true} : {status:'rejected'};
+      if (approved.remove && clearNote) {
+        check();
+        if (JSON.stringify(v.layout())!==edit.before) throw Error(tr('布局或笔记已变化，请重新预览'));
+        edit={before:edit.before,after:JSON.stringify(changeLayout(p,v.layout(),'remove',{name:clearNote}))};
+        target=tr('清理工作台卡片')+' · '+clearNote;
+        cleanup=clearNote;
+      }
+      if (approved.hide) {
+        check();
+        const space=v.writer?.space;
+        const item=space?.state.items.find(i=>i.kind==='widget' && i.key===cleanup);
+        if (!item) throw Error(tr('布局或笔记已变化，请重新预览'));
+        await space.remove(item);
+        return {status:'closed',target:cleanup,cleanup:true};
+      }
+      if (approved.text) {
+        this.lock=false;
+        return await placeContent(v,approved.text,{signal,origin,reviewed:true}) || {status:'rejected'};
+      }
       check();
       const entry = await journal.prepare(kind, target, edit, origin, undoOf);
       try {
@@ -179,18 +251,19 @@ class Review {
       } else {
         v.render();
       }
-      if (!trusted) notify(undoOf ? tr('已还原，可在修改记录中查看') : tr('已接受修改，已保存快照'));
-      return { status: 'applied', revision: entry.id, target, version: digest(edit.after) };
+      if (!trusted) notify(cleanup ? tr('已清理工作台卡片')+' · '+cleanup : undoOf ? tr('已还原，可在修改记录中查看') : tr('已接受修改，已保存快照'));
+      return { status: 'applied', revision: entry.id, target, version: digest(edit.after),
+        ...(cleanup ? {cleanup:true} : {}), ...(automatic ? {automatic:true} : {}) };
     } finally { this.lock = false; this.modal = null; }
   }
 
-  async layout(action, args, signal, trusted = false, source = 'Studio Bridge') {
+  async layout(action, args, signal, trusted = false, source = 'Studio Bridge', automatic=false) {
     const v = this.view, before = v.layout();
     const space=v.writer?.space;
     const after = changeLayout(v.activeProject(), before, action, args);
     const result=await this.propose({ kind: 'layout', target: (tr(actionLabels[action]) || tr('修改')) + ' · ' + (args.name || tr('工作台')),
       edit: { before: JSON.stringify(before), after: JSON.stringify(after) }, signal, trusted,
-      origin: trusted ? tr('本地操作') : source });
+      automatic:automatic && action!=='remove',cleanup:action==='remove' ? args.name : null,origin: trusted ? tr('本地操作') : source });
     if (action==='add' && !trusted && result.status==='applied' && space && space===v.writer.space) {
       try { space.open({kind:'widget',key:args.name},'right'); }
       catch (error) { notify(tr('组件已保存，无法自动打开。')+error.message); }

@@ -23,13 +23,27 @@ async function main() {
     const base = path.resolve(__dirname, '../../plugin');
     await page.addStyleTag({path:path.join(base, 'styles.css')});
     await page.addScriptTag({path:path.join(base,'node_modules/lucide/dist/umd/lucide.min.js')});
+    if (process.argv.includes('--live')) {
+      const {buildSync}=require('../../plugin/node_modules/esbuild');
+      const cm=buildSync({stdin:{contents:"window.testCM={...require('@codemirror/view'),...require('@codemirror/state'),...require('@codemirror/commands')}",resolveDir:base},
+        write:false,bundle:true,platform:'browser'});
+      await page.addScriptTag({content:cm.outputFiles[0].text});
+    }
     await page.evaluate(() => {
       window.notices=[];
       const api = {
         Plugin:class {}, PluginSettingTab:class {}, ItemView:class {},
         Component:class {load(){} unload(){}},
         MarkdownRenderer:{async render(app,text,root) {
-          if (!root.classList.contains('ns-space-markdown')) {root.textContent=text;return;}
+          if (!root.classList.contains('ns-space-markdown')) {
+            for (const part of text.split(/(\x60[^\x60]+\x60)/)) {
+              if (!part.startsWith('\x60')) {root.append(part);continue;}
+              const code=document.createElement('code');
+              code.textContent=part.slice(1,-1);
+              root.append(code);
+            }
+            return;
+          }
           for (const block of text.split(/\n{2,}/)) {
             const row=document.createElement(block.startsWith('# ')?'h1':'p');
             for (const part of block.replace(/^# /,'').split(/(\[\[.+?\]\])/)) {
@@ -87,7 +101,8 @@ async function main() {
         id = id.replace(/^node:/,'');
         if (id==='obsidian') return api;
         if (id==='http') return { createServer:() => ({ on() {}, listen() {} }) };
-        if (id==='fs') return { promises,realpathSync:p=>p,statSync:()=>({isFile:()=>true}) };
+        if (id.startsWith('@codemirror/')) return window.testCM;
+        if (id==='fs') return { promises,existsSync:()=>false,realpathSync:p=>p,statSync:()=>({isFile:()=>true}) };
         if (id==='path') return { dirname:()=>'/fake', sep:'/', join:(...p)=>p.join('/'),resolve:(...p)=>p.join('/'),
           relative:(a,b)=>a===b?'':b.startsWith(a+'/')?b.slice(a.length+1):'../out',isAbsolute:p=>p.startsWith('/') };
         if (id==='crypto') return {
@@ -145,6 +160,18 @@ async function main() {
       return;
     }
     const card=page.locator('.ns-widget[data-ns-widget="作品相关"]');
+    if (process.argv.includes('--live')) {
+      await page.evaluate(require('./writing-fixture.cjs'));
+      await require('./live-notes.cjs')(page);
+      assert.deepEqual(errors,[]);
+      return;
+    }
+    if (process.argv.includes('--notes')) {
+      await page.evaluate(require('./writing-fixture.cjs'));
+      await require('./note-actions.cjs')(page);
+      assert.deepEqual(errors, []);
+      return;
+    }
     if (process.argv.includes('--chapters')) {
       await page.evaluate(require('./writing-fixture.cjs'));
       await require('./chapter-actions.cjs')(page);

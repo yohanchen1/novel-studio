@@ -41,7 +41,8 @@ class LocalIndex {
       if (typeof folder !== 'string' || folder.split('/').some(p=>!p || p.startsWith('.'))) continue;
       const root_path = path.resolve(this.base, folder);
       if (!within(this.base, root_path) || !this.vault.getAbstractFileByPath(folder)?.children) continue;
-      result.push({id:'local_'+digest(folder).slice(0,16),name:folder.split('/').pop(),root_path,folder});
+      const id=this.plugin.settings.localBookIds?.[folder] || 'local_'+digest(folder).slice(0,16);
+      result.push({id,name:folder.split('/').pop(),root_path,folder});
     }
     return result;
   }
@@ -52,6 +53,21 @@ class LocalIndex {
   }
   async run(op, args) {
     if (op === 'project_list') return this.books();
+    if (op === 'project_relocate') {
+      const settings=this.plugin.settings;
+      const old=path.relative(this.base,args.previous).split(path.sep).join('/');
+      const next=path.relative(this.base,args.root).split(path.sep).join('/');
+      const index=settings.localBooks.indexOf(old);
+      const id=settings.localBookIds?.[old] || 'local_'+digest(old).slice(0,16);
+      if (index<0 || id!==args.project || !within(this.base,args.root) || settings.localBooks.includes(next) ||
+          path.dirname(args.previous)!==path.dirname(args.root) || !this.vault.getAbstractFileByPath(next)?.children) {
+        throw Error(tr('作品已切换'));
+      }
+      settings.localBooks[index]=next;
+      delete settings.localBookIds[old];
+      settings.localBookIds[next]=id;
+      return this.books().find(book=>book.id===id);
+    }
     if (op === 'project_add') {
       const folder = path.relative(this.base, args.root).split(path.sep).join('/');
       if (!within(this.base, args.root) || !this.vault.getAbstractFileByPath(folder)?.children) throw Error(tr('请先选择库内的作品目录'));

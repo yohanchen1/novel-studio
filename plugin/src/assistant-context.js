@@ -99,7 +99,7 @@ function reference(a,ref) {
 }
 async function addDoc(a,d) {
   const v=a.v, generation=a.generation, p=v.activeProject();
-  const file=v.fileFor(d);
+  const file=v.fileFor(d) || await v.resolveMaterial(d);
   if (!p || !file || !v.documents.some(x=>x.rel_path===d.rel_path) || !/\.md$/i.test(d.rel_path)) throw Error(tr('请选择本书的 Markdown 资料'));
   validateFile(v.vaultBase(),p,d,file);
   if (v.writer.imm?.file===file && v.writer.imm.dirty) await v.writer.flush();
@@ -117,7 +117,7 @@ function memoryRef(row) {
 function referenceItems(a) {
   const v=a.v, p=v.activeProject(),items=[];
   if (!p) return items;
-  if (v.writer.editor && !v.writer.imm.reading) {
+  if (v.writer.editor && !v.writer.imm.reading && (!v.writer.imm.note || v.writer.editorDoc)) {
     for (const [title,id] of [[tr('指定选区或光标'),'selection'],[tr('指定当前段落'),'paragraph'],[tr('指定插入点'),'cursor']]) {
       items.push({title,glyph:'text-select',group:tr('正文位置'),run:()=>a.pin(editorTarget(v,id))});
     }
@@ -157,7 +157,7 @@ function usePoint(a,target,options) {
 }
 function pointWidget(a,box,w,content=box) {
   const point=options=>{
-    const field=content.querySelector('textarea.ns-note:not([hidden])');
+    const field=content.querySelector('.ns-note:not([hidden])');
     return usePoint(a,widgetTarget(a.v.activeProject(),a.v.layout(),w.name,field?.selectionStart,field?.selectionEnd),options);
   };
   tagPoint(a,box,'组件 · '+w.name,point);
@@ -263,7 +263,9 @@ function beginPoint(a) {
     if (pos==null) throw Error(tr('无法定位，请选中文字后按 Alt + K'));
     const line=cm.state.doc.lineAt(pos);
     const from={line:line.number-1,ch:0}, to={...from,ch:line.length};
-    a.pin(targetAt(v.activeProjectId,w.doc,w.editor.getValue(),from,to));
+    const target=w.imm.note?w.editorDoc:w.doc;
+    if (!target) return a.ask({key:'excerpt:'+line.text,label:tr('笔记摘录'),text:line.text,transient:true});
+    a.pin(targetAt(v.activeProjectId,target,w.editor.getValue(),from,to));
   }),opts);
 }
 async function locateTarget(a,t) {
