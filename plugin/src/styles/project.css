@@ -240,6 +240,63 @@
 .ns-surface button.ns-card-trash:hover:not(:disabled) { color:var(--text-error,#b34536); }
 .ns-surface .ns-material-row .ns-trash-note { width:24px; height:26px; flex:none; color:var(--ns-muted); }
 .ns-surface :is(.ns-trash-note,.ns-clear-note):hover:not(:disabled) { color:var(--text-error,#b34536); }
+
+:is(.ns-root,.ns-native-imm) .ns-related-note-tabs {
+  display:flex; align-items:center; gap:4px; flex:none; border-bottom:1px solid var(--ns-line);
+}
+:is(.ns-root,.ns-native-imm) .ns-related-note-tabs .ns-button {
+  background:none; border:none; color:var(--ns-dim); height:26px; padding:0 8px; font-size:12px;
+}
+:is(.ns-root,.ns-native-imm) .ns-related-note-tabs .ns-button[aria-pressed=true] {
+  color:var(--ns-accent); background:var(--ns-tint); border-radius:6px;
+}
+:is(.ns-root,.ns-native-imm) .ns-related-tips {
+  display:flex; flex:1; min-height:0; min-width:0; flex-direction:column; gap:8px;
+}
+:is(.ns-root,.ns-native-imm) .ns-tip-compose {
+  display:flex; align-items:flex-end; gap:5px; flex:none; min-width:0;
+}
+:is(.ns-root,.ns-native-imm) :is(.ns-tip-input,.ns-tip-editor) {
+  display:block; box-sizing:border-box; min-width:0; width:100%; padding:7px 8px;
+  color:var(--ns-text); background:var(--ns-panel); border:1px solid var(--ns-border);
+  border-radius:6px; font:inherit; font-size:13px; line-height:1.5; resize:vertical;
+}
+:is(.ns-root,.ns-native-imm) .ns-tip-input { flex:1; min-height:54px; max-height:150px; }
+:is(.ns-root,.ns-native-imm) .ns-tip-add { flex:none; padding:0 7px; font-size:12px; height:27px; }
+:is(.ns-root,.ns-native-imm) .ns-tip-list {
+  flex:1; min-height:0; overflow:auto; scrollbar-width:thin; overscroll-behavior:contain;
+}
+:is(.ns-root,.ns-native-imm) .ns-tip-item {
+  padding:8px 2px; border-top:1px solid var(--ns-line); min-width:0;
+}
+:is(.ns-root,.ns-native-imm) .ns-tip-item.is-pinned { border-left:2px solid var(--ns-accent); padding-left:6px; }
+:is(.ns-root,.ns-native-imm) .ns-tip-text {
+  color:var(--ns-text); font-size:13px; line-height:1.55; white-space:pre-wrap; overflow-wrap:anywhere; user-select:text;
+}
+:is(.ns-root,.ns-native-imm) .ns-tip-footer {
+  display:flex; align-items:center; justify-content:space-between; gap:4px; flex-wrap:wrap; margin-top:3px;
+}
+:is(.ns-root,.ns-native-imm) .ns-tip-date, :is(.ns-root,.ns-native-imm) .ns-tip-empty {
+  color:var(--ns-muted); font-size:11px;
+}
+:is(.ns-root,.ns-native-imm) :is(.ns-tip-actions,.ns-tip-footer .ns-tip-actions) {
+  display:flex; align-items:center; flex-wrap:wrap; gap:2px;
+}
+:is(.ns-root,.ns-native-imm) .ns-tip-actions .ns-tool {
+  width:24px; height:24px; padding:0; color:var(--ns-muted); background:none; border:none;
+}
+:is(.ns-root,.ns-native-imm) .ns-tip-actions .ns-tool:hover { color:var(--ns-accent); background:var(--ns-hover); }
+:is(.ns-root,.ns-native-imm) .ns-tip-actions .ns-tip-delete:hover { color:var(--text-error,#b34536); }
+:is(.ns-root,.ns-native-imm) .ns-tip-actions .ns-icon svg { width:14px; height:14px; }
+:is(.ns-root,.ns-native-imm) .ns-tip-editor { margin-bottom:4px; }
+.ns-surface .ns-materials > :is(.ns-related-note-tabs,.ns-related-tips,.ns-material-catalog,.ns-note-tools,.ns-note,.ns-quick-preview)[hidden] {
+  display:none;
+}
+@container materials (max-width:240px) {
+  :is(.ns-root,.ns-native-imm) .ns-tip-compose { flex-wrap:wrap; }
+  :is(.ns-root,.ns-native-imm) .ns-tip-input { flex-basis:100%; }
+  :is(.ns-root,.ns-native-imm) .ns-tip-add { margin-left:auto; }
+}
 @media (hover:hover) and (pointer:fine) {
   .ns-surface .ns-material-row:not(:hover,:focus-within) .ns-trash-note { display:none; }
 }

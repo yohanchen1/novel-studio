@@ -66,3 +66,48 @@ test('double failure preserves a pending verification record',async()=>{
   await assert.rejects(store.commitLayout('p',edit,noop),e=>e.keepPending && /待核验/.test(e.message));
   assert.equal(data.layouts.p.notes.草稿,'原文');
 });
+
+test('typing shares a deferred write and flush saves the latest draft',async()=>{
+  const data=settings(), written=[];
+  const store=new SettingsWriter(data,async copy=>{ written.push(copy); });
+  const first=store.defer();
+  for (let i=0;i<100;i++) {
+    data.layouts.p.notes.草稿=String(i);
+    assert.equal(store.defer(),first);
+  }
+  assert.equal(written.length,0);
+  await store.flush();
+  await first;
+  assert.equal(written.length,1);
+  assert.equal(written[0].layouts.p.notes.草稿,'99');
+});
+
+test('continuous typing still writes at the maximum delay',{timeout:4000},async()=>{
+  const data=settings(), written=[];
+  const store=new SettingsWriter(data,async copy=>{ written.push(copy); });
+  const first=store.defer();
+  const interval=setInterval(()=>store.defer(),50);
+  try {
+    await first;
+    assert.equal(written.length,1);
+  } finally {
+    clearInterval(interval);
+    await store.flush();
+  }
+});
+
+test('reviewed writes follow pending drafts and failed drafts can be retried',async()=>{
+  const data=settings(), written=[];
+  const store=new SettingsWriter(data,async copy=>{
+    written.push(copy.layouts.p.notes.草稿);
+    if (written.length===1) throw Error('full');
+  });
+  const pending=store.defer();
+  const failed=assert.rejects(pending,/full/);
+  await assert.rejects(store.flush(),/full/);
+  await failed;
+  const retry=store.defer();
+  await store.commitLayout('p',edit,noop);
+  await retry;
+  assert.deepEqual(written,['原文','原文','提案']);
+});

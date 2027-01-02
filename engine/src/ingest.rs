@@ -610,6 +610,9 @@ pub fn index_project(conn: &mut Connection, project: &Project) -> Result<IndexRe
     let files = collect_files(&root)?;
     let mut report = IndexReport::default();
     let mut seen: HashSet<String> = HashSet::new();
+    let mut unchanged = conn.prepare(
+        "SELECT chapter_no FROM documents WHERE project_id = ?1 AND rel_path = ?2 AND content_hash = ?3",
+    )?;
 
     for path in &files {
         let rel = rel_path(&root, path);
@@ -631,13 +634,21 @@ pub fn index_project(conn: &mut Connection, project: &Project) -> Result<IndexRe
         };
         let hash = sha256_hex(raw.as_bytes());
         let (fm, body_raw, first_line) = split_frontmatter(&raw);
-        let body = body_raw.replace("\r\n", "\n");
         let stem = path
             .file_stem()
             .map(|s| s.to_string_lossy().to_string())
             .unwrap_or_default();
-        let doc_type = classify(&rel);
         let chapter_no = parse_chapter_no(&stem, &fm);
+        let previous_chapter: Option<Option<i64>> = unchanged
+            .query_row(params![project.id, rel, hash], |row| row.get(0))
+            .optional()?;
+        if previous_chapter == Some(chapter_no) {
+            report.unchanged += 1;
+            continue;
+        }
+
+        let body = body_raw.replace("\r\n", "\n");
+        let doc_type = classify(&rel);
         let title = pick_title(&stem, &fm, &body);
         let char_len = body.chars().count() as i64;
         let mtime = std::fs::metadata(path)
@@ -677,6 +688,7 @@ pub fn index_project(conn: &mut Connection, project: &Project) -> Result<IndexRe
         report.chunk_chars += chars;
     }
 
+    drop(unchanged);
     // 移除已不存在的文件
     let mut stmt = conn.prepare("SELECT id, rel_path FROM documents WHERE project_id = ?1")?;
     let rows: Vec<(i64, String)> = stmt

@@ -79,11 +79,13 @@ function showMenu(writer, key) {
 function updateChapter(writer) {
   const {root, doc} = writer.imm;
   const list = writer.v.chapters();
-  const index = list.findIndex(d => d.rel_path === doc.rel_path);
+  const index = writer.v.chapterPosition(doc.rel_path);
   const title=root.querySelector('.ns-ni-title');
   const note=writer.imm.note;
-  title.textContent = note ? writer.space.describe({kind:'note',key:writer.imm.file.path}).title : chapterName(doc);
-  title.title = (note ? tr('回到正文') : tr('修改章节标题')) + ' · ' + title.textContent;
+  const label = note ? writer.space.describe({kind:'note',key:writer.imm.file.path}).title : chapterName(doc);
+  if (title.textContent !== label) title.textContent = label;
+  const hint = (note ? tr('回到正文') : tr('修改章节标题')) + ' · ' + label;
+  if (title.title !== hint) title.title = hint;
   title.setAttribute('aria-label',note ? tr('回到正文') : tr('修改章节标题'));
   root.querySelector('.ns-prev-chapter').disabled = index < 1;
   root.querySelector('.ns-next-chapter').disabled = index >= list.length - 1;
@@ -173,7 +175,7 @@ async function reading(writer) {
   const imm = writer.imm, v = writer.v;
   const viewport = div(imm.root, 'ns-reader');
   const docs = v.chapters();
-  const start = docs.findIndex(d => d.rel_path === imm.doc.rel_path);
+  const start = v.chapterPosition(imm.doc.rel_path);
   const article = el(viewport, 'article', 'ns-reader-article');
   const before = div(article, 'ns-reader-anchor');
   const after = div(article, 'ns-reader-anchor');

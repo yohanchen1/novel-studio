@@ -117,6 +117,14 @@ fn search_filter(a: &Value) -> Result<SearchFilter> {
 
 // ---------- 操作分发 ----------
 
+fn project_catalog(conn: &Connection, p: &crate::model::Project) -> Result<Value> {
+    Ok(json!({
+        "project": p,
+        "stats": query::project_stats(conn, &p.id)?,
+        "documents": list_documents(conn, &p.id)?,
+    }))
+}
+
 pub fn call(conn: &mut Connection, name: &str, a: &Value) -> Result<Value> {
     match name {
         "project_add" => {
@@ -132,15 +140,17 @@ pub fn call(conn: &mut Connection, name: &str, a: &Value) -> Result<Value> {
         "project_list" => Ok(json!(list_projects(conn)?)),
         "project_show" => {
             let p = resolve_project(conn, req_s(a, "project")?)?;
-            Ok(json!({
-                "project": p,
-                "stats": query::project_stats(conn, &p.id)?,
-                "documents": list_documents(conn, &p.id)?,
-            }))
+            project_catalog(conn, &p)
         }
         "index_project" => {
+            let include_catalog = opt_b(a, "include_catalog")?.unwrap_or(false);
             let p = resolve_project(conn, req_s(a, "project")?)?;
-            Ok(json!(index_project(conn, &p)?))
+            let mut report = json!(index_project(conn, &p)?);
+            if include_catalog {
+                let p = resolve_project(conn, &p.id)?;
+                report["catalog"] = project_catalog(conn, &p)?;
+            }
+            Ok(report)
         }
         "search" => {
             let p = resolve_project(conn, req_s(a, "project")?)?;
@@ -371,7 +381,10 @@ pub fn tool_defs() -> Vec<Value> {
         json!({
             "name": "index_project",
             "description": "增量索引：仅重建内容有变化的文件，移除已消失的文件",
-            "inputSchema": schema(json!({ "project": project_prop() }), &["project"])
+            "inputSchema": schema(json!({
+                "project": project_prop(),
+                "include_catalog": prop("boolean", "索引后附带项目统计与文档清单，默认关闭")
+            }), &["project"])
         }),
         json!({
             "name": "search",

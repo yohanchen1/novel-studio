@@ -15,7 +15,10 @@ function renderShell(v) {
   const root = v.root, p = v.activeProject();
   const shell = div(root, 'ns-shell');
   const side = el(shell, 'nav', 'ns-rail');
-  const logo = button(side, 'Novel Studio', 'feather', () => v.goLibrary(), 'ns-brand');
+  const logo = button(side, '', '', () => v.goLibrary(), 'ns-brand');
+  const mark = span(logo, 'ns-brand-mark');
+  mark.setAttribute('aria-hidden', 'true');
+  span(logo, 'ns-label', 'Novel Studio');
   logo.title = tr('回到作品库');
   const nav = div(side, 'ns-rail-group');
   const item = (parent, key, text, glyph, onClick) => {

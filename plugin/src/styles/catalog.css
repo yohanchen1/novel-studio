@@ -1,0 +1,18 @@
+/* Fixed geometry is used only for large catalogs. Normal catalogs keep their theme layout. */
+.ns-root .ns-catalog.is-catalog-window,
+.ns-native-imm .ns-ni-list.is-catalog-window { overflow-anchor:none; }
+.ns-native-imm .ns-ni-list.is-catalog-window::before,
+.ns-native-imm .ns-ni-list.is-catalog-window::after { content:""; display:block; }
+.ns-native-imm .ns-ni-list.is-catalog-window::before { height:var(--ns-catalog-before, 0px); }
+.ns-native-imm .ns-ni-list.is-catalog-window::after { height:var(--ns-catalog-after, 0px); }
+.ns-root .ns-catalog.is-catalog-window:not(.is-grid) .ns-doc {
+  height:56px; min-height:56px; flex:none; box-sizing:border-box;
+}
+.ns-root .ns-catalog.is-catalog-window.is-grid { grid-auto-rows:120px; }
+.ns-root .ns-catalog.is-catalog-window .ns-doc { min-width:0; }
+.ns-root .ns-catalog.is-catalog-window .ns-doc .ns-detail {
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.ns-native-imm .ns-ni-list.is-catalog-window .ns-chapter-row {
+  height:36px; min-height:36px; box-sizing:border-box;
+}

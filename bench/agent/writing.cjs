@@ -106,7 +106,7 @@ module.exports = async function checkWriting(page,base,preview) {
     await library.getByText('流转规则',{exact:true}).click();
     await inside.locator('.ns-space-markdown').waitFor();
     assert.match(await inside.innerText(),/第七天/);
-    assert.equal(await page.locator('.ns-writing-leaf').count(),1);
+    assert.equal(await page.locator('.workspace-leaf.ns-writing-leaf').count(),1);
 
     const dragTo=async(node,x,y)=>{
       await node.scrollIntoViewIfNeeded();
@@ -354,9 +354,11 @@ module.exports = async function checkWriting(page,base,preview) {
     await current.check();await done();
     const pin=active('note:book/正文/归途.md');
     assert.match(await pin.innerText(),/已固定当前正文/);
+    assert.equal(await pin.locator('.ns-flow-expand').isHidden(),true);
     await page.keyboard.press('Alt+ArrowRight');
     await pin.locator('.ns-space-markdown').waitFor();
     assert.match(await pin.innerText(),/三十年前的信/);
+    assert.equal(await pin.locator('.ns-flow-expand').isVisible(),true);
     assert.equal(await page.evaluate(()=>window.testStudio.writer.doc.chapter_no),2);
     assert.equal(await page.locator('.ns-writing-leaf').count(),1);
     await pin.getByLabel('关闭 · 归途').click();
@@ -420,7 +422,8 @@ module.exports = async function checkWriting(page,base,preview) {
     await page.evaluate(()=>window.testStudio.go('desk'));
     const board=page.locator('.ns-widget[data-ns-widget="作品相关"]');
     await board.locator('.ns-library-notes').click();
-    const original=await board.locator('textarea').inputValue();
+    await board.locator('.ns-related-long-tab').click();
+    const original=await board.locator('.ns-note').inputValue();
     await board.locator('.ns-library-tab').first().click();
     await board.getByText('流转规则',{exact:true}).click();
     await inside.locator('.ns-space-markdown').waitFor();
@@ -438,8 +441,9 @@ module.exports = async function checkWriting(page,base,preview) {
     assert.equal(await library.locator('.ns-library-item').count(),1);
     assert.equal(await library.locator('.ns-library-item').innerText(),'笔记\n雨夜');
     await library.locator('.ns-library-notes').click();
-    assert.equal(await library.locator('textarea').inputValue(),'');
-    await library.locator('textarea').fill('第二本的手记');
+    await library.locator('.ns-related-long-tab').click();
+    assert.equal(await library.locator('.ns-note').inputValue(),'');
+    await library.locator('.ns-note').fill('第二本的手记');
     assert.equal(await page.evaluate(()=>window.testStudio.settings.layouts.p.notes.作品相关),original);
     await page.waitForSelector('.ns-writing-transition',{state:'detached'});
     const checks=await page.evaluate(()=>window.switchChecks);

@@ -1,7 +1,7 @@
 {
   "id": "novel-studio",
   "name": "Novel Studio",
-  "version": "3.6.3",
+  "version": "3.6.4",
   "minAppVersion": "1.5.0",
   "description": "Write novels in Markdown with a chapter navigator, research panels, and story memory.",
   "author": "Novel Studio",

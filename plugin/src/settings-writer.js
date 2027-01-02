@@ -9,6 +9,7 @@ class SettingsWriter {
     this.write = write;
     this.tail = Promise.resolve();
     this.queued = null;
+    this.deferred = null;
   }
 
   enqueue(task, merge) {
@@ -27,10 +28,35 @@ class SettingsWriter {
   }
 
   save() {
+    if (this.deferred) return this.flush();
     return this.enqueue(() => this.write(this.snapshot()),true);
   }
 
+  // Drafts stay current in memory while typing. Bound the delay even during
+  // continuous input, and share one promise for each group of changes.
+  defer() {
+    if (!this.deferred) {
+      let resolve, reject;
+      const promise=new Promise((yes,no)=>{ resolve=yes;reject=no; });
+      this.deferred={promise,resolve,reject,deadline:Date.now()+1200};
+    }
+    const pending=this.deferred;
+    clearTimeout(pending.timer);
+    pending.timer=setTimeout(()=>this.flush().catch(()=>{}),Math.max(0,Math.min(250,pending.deadline-Date.now())));
+    return pending.promise;
+  }
+
+  flush() {
+    const pending=this.deferred;
+    if (!pending) return this.tail;
+    clearTimeout(pending.timer);
+    this.deferred=null;
+    this.enqueue(() => this.write(this.snapshot()),true).then(pending.resolve,pending.reject);
+    return pending.promise;
+  }
+
   commitLayout(projectId, edit, verify) {
+    this.flush().catch(()=>{});
     return this.enqueue(async () => {
       const check = () => {
         verify();

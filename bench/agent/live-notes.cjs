@@ -45,6 +45,7 @@ module.exports=async page=>{
   assert.equal(await panel.locator('.ns-live-note').evaluate(el=>el.value),draft);
   await page.waitForFunction(()=>window.demoNotes.get('book/灵感/雨夜.md').text.includes('![[images/'));
   await library.locator('.ns-library-notes').click();
+  await library.locator('.ns-related-long-tab').click();
   const quick=library.locator('.cm-content');
   await quick.click();
   await quick.evaluate(el=>{

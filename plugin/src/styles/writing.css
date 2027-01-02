@@ -158,8 +158,20 @@ body.ns-immersive-mode .ns-writing-leaf ::selection { background:color-mix(in sr
 }
 
 /* Keep the window backing and the editor the same color while the host repaints. */
-html.ns-writing-window, body.ns-immersive-mode {
-  background-color:var(--ns-user-bg,#121619);
+html.ns-writing-window, html.ns-writing-window body.ns-immersive-mode {
+  background-color:var(--ns-user-bg,#121619) !important;
+  transition-property:none !important;
+}
+/* Obsidian can change its shell styles when the window loses focus. Keep the
+   writing path backed by the selected palette throughout that transition. */
+html.ns-writing-window body.ns-immersive-mode :is(
+  .app-container,.horizontal-main-container,.workspace,.mod-root,.ns-writing-path .workspace-tab-container,
+  .workspace-tabs.ns-writing-path,.workspace-split.ns-writing-path,.workspace-leaf.ns-writing-leaf,
+  .ns-writing-leaf .workspace-leaf-content,.ns-writing-leaf .view-content,
+  .ns-writing-leaf .markdown-source-view.mod-cm6
+) {
+  background-color:var(--ns-stage,#121619) !important;
+  transition-property:none !important;
 }
 body.ns-immersive-mode.ns-typewriter .ns-writing-leaf .cm-sizer { padding-top:0; }
 body.ns-immersive-mode.ns-typewriter .ns-writing-leaf .cm-content { padding-bottom:50vh; }

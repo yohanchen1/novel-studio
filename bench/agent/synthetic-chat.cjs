@@ -85,7 +85,7 @@ module.exports = async (page, card, base, preview) => {
   await modal.getByRole('button',{name:'接受修改'}).click();
   await panel.getByText('已接受',{exact:true}).waitFor();
   assert.equal(await card.locator('.ns-library-item').count(),2);
-  assert.equal(await card.locator('textarea').inputValue(),'保留并续写');
+  assert.equal(await card.locator('.ns-note').inputValue(),'保留并续写');
   await panel.getByRole('button',{name:'审阅撤销'}).click();
   await modal.getByRole('button',{name:'确认还原'}).click();
   await panel.getByText(/已撤销/).waitFor();

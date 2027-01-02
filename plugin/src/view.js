@@ -3,7 +3,7 @@ const { displayBook } = require('./book-title');
 const { tr } = require('./i18n');
 const { ItemView } = require('obsidian');
 const path = require('path');
-const { VIEW, sortedProjects, chapters, isChapter, presetFor, vaultPath, within, bodyText } = require('./core');
+const { VIEW, sortedProjects, chapters, isChapter, presetFor, vaultPath, within, textStats } = require('./core');
 const { isLibraryDoc } = require('./materials');
 const { div, empty, button, notify, act, dialog, el } = require('./ui');
 const { Writer } = require('./writer');
@@ -16,6 +16,19 @@ const { renderChapters, createChapter } = require('./chapters');
 const { renderMemory } = require('./memory');
 const { renderDesk, renderComponents } = require('./board');
 
+// Material cards display titles, paths, types and character totals. A chapter
+// body edit alone does not change those cards.
+function materialsChanged(before, after) {
+  if (!before) return true;
+  const prior = new Map(before.filter(isLibraryDoc).map(doc => [doc.rel_path, doc]));
+  const next = after.filter(isLibraryDoc);
+  if (prior.size !== next.length) return true;
+  return next.some(doc => {
+    const old = prior.get(doc.rel_path);
+    return !old || old.doc_type !== doc.doc_type || old.title !== doc.title || old.char_len !== doc.char_len;
+  });
+}
+
 class StudioView extends ItemView {
   constructor(leaf, plugin) {
     super(leaf);
@@ -26,6 +39,7 @@ class StudioView extends ItemView {
     this.revisions = new Map();
     this.activeProjectId = null;
     this.epoch = 0;
+    this.memoryRevision = 0;
     this.writer = new Writer(this);
     this.assistant = new Assistant(this);
     this.review = new Review(this);
@@ -46,9 +60,15 @@ class StudioView extends ItemView {
   chapters() {
     const documents = this.documents;
     if (this.chapterList?.documents !== documents || this.chapterList.length !== documents.length) {
-      this.chapterList = { documents, length: documents.length, sorted: chapters(documents) };
+      const sorted = chapters(documents);
+      this.chapterList = { documents, length: documents.length, sorted,
+        positions: new Map(sorted.map((doc, index) => [doc.rel_path, index])) };
     }
     return this.chapterList.sorted;
+  }
+  chapterPosition(path) {
+    this.chapters();
+    return this.chapterList.positions.get(path) ?? -1;
   }
   vaultBase() { return this.app.vault.adapter.getBasePath?.() || this.app.vault.adapter.basePath; }
   projectDir(p) {
@@ -147,6 +167,7 @@ class StudioView extends ItemView {
     this.review.cancel();
     this.assistant.dispose();
     this.writer.dispose();
+    this.plugin.store?.flush?.().catch(notify);
     this.cleanup();
     this.root?.remove();
     this.contentEl.removeClass('ns-host');
@@ -184,20 +205,24 @@ class StudioView extends ItemView {
     this.revisions.set(id, request);
     const result = indexed || await this.plugin.callEngine('project_show', { project: id });
     if (this.closed || request !== this.revisions.get(id)) return;
+    const previous = this.index.get(id);
+    const materials = id === this.activeProjectId && this.writer.active &&
+      materialsChanged(previous?.documents, result.documents);
     this.index.set(id, result);
     if (id === this.activeProjectId) this.chapterList = null;
     if (id === this.activeProjectId) {
       this.lastDoc = this.chapters().find(d => d.rel_path === this.lastDoc?.rel_path) || this.resume(this.activeProject());
       this.memoryCache = null;
-      if (this.writer.active) this.writer.refreshCatalog();
+      this.memoryRevision++;
+      if (this.writer.active) this.writer.refreshCatalog({ materials });
     }
     if (update && !this.writer.active && !this.root.querySelector('textarea:focus, input:focus') &&
       (this.screen === 'library' || this.activeProjectId === id)) this.render();
   }
-  updateCount(doc, markdown) {
+  updateCount(doc, markdown, characters = null) {
     const d = this.documents.find(d => d.rel_path === doc.rel_path);
     if (!d) return;
-    const n = Array.from(bodyText(markdown)).length;
+    const n = characters ?? textStats(markdown).characters;
     const stats = this.index.get(this.activeProjectId)?.stats;
     if (stats && isChapter(d)) stats.chapter_chars += n - d.char_len;
     d.char_len = n;
@@ -293,15 +318,23 @@ class StudioView extends ItemView {
     ed?.setCursor(start); ed?.scrollIntoView({ from: start, to: start }, true);
     return ed;
   }
-  async memory(at = this.at) {
+  async memory(at = this.at, refresh = false) {
     const project = this.activeProjectId;
     if (!project) throw Error(tr('未选择作品'));
-    if (!this.memoryCache || this.memoryCache.at !== at || this.memoryCache.project !== project) {
-      const request = this.plugin.callEngine('memory_snapshot', { project, at });
-      this.memoryCache = { project, at, request };
-      request.catch(() => { if (this.memoryCache?.request === request) this.memoryCache = null; });
+    if (!this.memoryCache || this.memoryCache.project !== project) {
+      this.memoryCache = new Map();
+      this.memoryCache.project = project;
     }
-    return this.memoryCache.request;
+    const cache = this.memoryCache;
+    const key = at == null ? null : Number(at);
+    if (refresh || !cache.has(key)) {
+      const request = this.plugin.callEngine('memory_snapshot', { project, at: key });
+      cache.set(key, request);
+      // Keep frequently used time points shared without retaining every chapter.
+      if (cache.size > 3) cache.delete(cache.keys().next().value);
+      request.catch(() => { if (cache.get(key) === request) cache.delete(key); });
+    }
+    return cache.get(key);
   }
 
   render() {
@@ -334,4 +367,4 @@ class StudioView extends ItemView {
     if (this.scroll[key]) page.scrollTop = this.scroll[key];
   }
 }
-module.exports = { StudioView };
+module.exports = { StudioView, materialsChanged };

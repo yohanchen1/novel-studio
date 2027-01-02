@@ -73,11 +73,11 @@ module.exports=async page=>{
     const v=window.testStudio, vault=v.app.vault, files=window.demoNotes;
     v.plugin.index=async()=>{
       v.scanned=(v.scanned || 0)+1;
-      v.index.get('p').documents=[...files.values()].filter(f=>f.extension==='md' && f.path.startsWith('book/')).map(f=>{
+      const documents=[...files.values()].filter(f=>f.extension==='md' && f.path.startsWith('book/')).map(f=>{
         const rel_path=f.path.slice(5);
         return v.documents.find(d=>d.rel_path===rel_path) || {rel_path,title:f.basename,doc_type:'note',char_len:0};
       });
-      v.writer.refreshCatalog();
+      await v.refreshProject('p',true,{...v.index.get('p'),documents});
     };
     vault.create=async(path,text)=>{
       const file={path,text,basename:path.split('/').pop().slice(0,-3),extension:'md',stat:{mtime:1}};
@@ -157,6 +157,7 @@ module.exports=async page=>{
   await page.waitForFunction(()=>window.testStudio.scanned>=3);
   assert.equal(await linked.count(),1);
   await library.locator('.ns-library-notes').click();
+  await library.locator('.ns-related-long-tab').click();
   const quick=library.locator('textarea.ns-note');
   await quick.fill('插图测试');
   await library.locator('input[type=file]').setInputFiles({name:'diagram.png',mimeType:'image/png',buffer:Buffer.from('image')});
@@ -280,6 +281,7 @@ module.exports=async page=>{
   assert.deepEqual(await page.evaluate(()=>window.trashed),{path:'book/大纲/第二卷/其他笔记.md',system:false});
   await library.getByText('其他笔记',{exact:true}).waitFor({state:'detached'});
   await library.locator('.ns-library-notes').click();
+  await library.locator('.ns-related-long-tab').click();
   await library.locator('.ns-clear-note').click();
   await modal.getByText('清空笔记',{exact:true}).click();
   await page.waitForFunction(()=>!window.testStudio.layout().notes.作品相关);

@@ -10,11 +10,11 @@ const { MarkdownRenderer, Component } = require('obsidian');
 const { materialCard } = require('./materials-card');
 const { editWidget } = require('./component-dialog');
 
-function saveLocal(v, section, w, value) {
+function saveLocal(v, section, w, value, defer=false) {
   const layout = v.layout();
   (layout[section] ||= {})[w.name] = value;
   v.settings.layouts[v.activeProjectId] = layout;
-  return v.plugin.saveSettings();
+  return defer ? v.plugin.store.defer() : v.plugin.saveSettings();
 }
 
 function motifWidget(v, w, body) {
@@ -24,13 +24,18 @@ function motifWidget(v, w, body) {
   let serial = 0;
   async function find() {
     const needle = input.value.trim(), id = ++serial;
+    const project=v.activeProjectId, epoch=v.epoch, at=v.at, revision=v.memoryRevision;
+    const current=()=>serial===id && output.isConnected && !v.closed && v.activeProjectId===project &&
+      v.epoch===epoch && v.at===at && v.memoryRevision===revision;
     output.replaceChildren();
     if (!needle) return;
-    const args = { project: v.activeProjectId, needle, doc_types: 'chapter', limit: 100 };
-    if (v.at != null) args.chapter_max = v.at;
+    const args = { project, needle, doc_types: 'chapter', limit: 100 };
+    if (at != null) args.chapter_max = at;
     div(output, 'ns-detail', tr('正在检索…'));
-    const hits = await v.plugin.callEngine('grep', args);
-    if (serial !== id || !output.isConnected) return;
+    let hits;
+    try { hits = await v.plugin.callEngine('grep', args); }
+    catch (error) { if (current()) throw error; return; }
+    if (!current()) return;
     output.replaceChildren();
     const files = new Set(hits.map(hit => hit.rel_path));
     div(output, 'ns-detail', hits.length ? tr('出现于 ') + files.size + tr(' 章 · ') + hits.length + (hits.length === 100 ? '+' : '') + tr(' 段') : tr('没有找到这个词'));
@@ -40,7 +45,11 @@ function motifWidget(v, w, body) {
         '', () => v.openRelPath(h.rel_path, h.line_start), 'ns-mini-link');
     }
   }
-  const search = async () => { await saveLocal(v, 'queries', w, input.value.trim()); return find(); };
+  const search = async () => {
+    const project=v.activeProjectId, epoch=v.epoch;
+    await saveLocal(v, 'queries', w, input.value.trim());
+    if (output.isConnected && v.activeProjectId===project && v.epoch===epoch) return find();
+  };
   tool(row, 'search', tr('追踪'), search);
   enter(input, search);
   if (input.value) find().catch(notify);
@@ -66,8 +75,13 @@ function noteWidget(v, w, body) {
   const area=noteField(v,body,'ns-note',v.layout().notes?.[w.name] || '',source,
     tr('写下关于「') + componentLabel(w) + tr('」的想法…'));
   area.setAttribute('aria-label', componentLabel(w) + tr('笔记'));
+  let pending;
   area.addEventListener('input', () => {
-    if (body.isConnected) saveLocal(v, 'notes', w, area.value).catch(notify);
+    if (!body.isConnected) return;
+    const saving=saveLocal(v, 'notes', w, area.value, true);
+    if (saving === pending) return;
+    pending=saving;
+    saving.catch(notify);
   });
   const bar=noteTools(v,body,area,source,async()=>{
     const scope = new Component();
@@ -112,8 +126,11 @@ function widgetContent(v, w, body, context = {}) {
   if (w.type === 'library') return materialCard(v, w, body, parent => noteWidget(v, w, parent), state => editWidget(v, w, state), context.preview, context.detach);
   const snapshot=div(body,'ns-memory-snapshot');
   div(snapshot, 'ns-detail', tr('正在回放…'));
+  const project=v.activeProjectId, epoch=v.epoch, at=v.at, revision=v.memoryRevision;
+  const current=()=>snapshot.isConnected && !v.closed && v.activeProjectId===project &&
+    v.epoch===epoch && v.at===at && v.memoryRevision===revision;
   v.memory().then(mem => {
-    if (!snapshot.isConnected) return;
+    if (!current()) return;
     snapshot.replaceChildren();
     const all = rowsOf(mem);
     if (w.type === 'overview') {
@@ -134,7 +151,7 @@ function widgetContent(v, w, body, context = {}) {
       div(b, 'ns-detail', row.title + (row.chapter != null ? tr(' · 第 ') + row.chapter + tr(' 章') : ''));
       div(b, 'ns-widget-text', row.text);
     }
-  }).catch(e => { if (snapshot.isConnected) snapshot.textContent=e.message; });
+  }).catch(e => { if (current()) snapshot.textContent=e.message; });
 }
 
 

@@ -4,7 +4,7 @@
 
 在 Obsidian 里写长篇小说。正文留在中间，章节目录、人物记忆和设定笔记可以拖到两侧，也可以浮在纸面上。每本书都能保存几套布局。
 
-[下载插件](https://github.com/yohanchen1/novel-studio/releases/download/3.6.3/novel-studio-3.6.3.zip) · [下载样书](https://github.com/yohanchen1/novel-studio/releases/download/3.6.3/sample-book.zip) · [看完整视频（48 秒）](https://yohanchen1.github.io/novel-studio/?film=studio&lang=zh)
+[下载插件](https://github.com/yohanchen1/novel-studio/releases/download/3.6.4/novel-studio-3.6.4.zip) · [下载样书](https://github.com/yohanchen1/novel-studio/releases/download/3.6.4/sample-book.zip) · [看完整视频（48 秒）](https://yohanchen1.github.io/novel-studio/?film=studio&lang=zh)
 
 [![把章节目录拖到左栏，将全局记忆放在下方，再把设定笔记拖成浮窗。点击播放完整视频。](./media/arrange.zh.webp)](https://yohanchen1.github.io/novel-studio/?film=studio&lang=zh)
 

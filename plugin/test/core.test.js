@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const { loadSettings, chapters, chapterName, sortedProjects, vaultPath, chapterFileName, bodyText } = require('../src/core');
+const { loadSettings, chapters, chapterName, sortedProjects, vaultPath, chapterFileName, bodyText, textStats } = require('../src/core');
 const { definitions, arrange, changeLayout } = require('../src/layout');
 const { validate, tools } = require('../../bridge/tools');
 
@@ -25,6 +25,21 @@ test('chapters honor file identity and a prelude comes before another chapter 1'
   }));
   assert.deepEqual(chapters([...docs, {doc_type:'setting'}]).map(chapterName), ['第 1 章 · 序幕','第 1 章 · 开头','第 2 章']);
   assert.equal(bodyText('---\r\na: 1\r\n---\r\n正文\r\n'), '正文\n');
+});
+test('text statistics match normalized Markdown and Unicode code points', () => {
+  const samples = [
+    '', ' \t\n　\r\n\u00a0', '正文😀\r\n第二行\n', '\ud800x\udc00\ud800\udc00',
+    '\ufeff---\r\ntitle: 测试\r\n---\r\n  正文😀\r\n\u2028\n尾',
+    '---\na: 1\n---', '---\nunterminated\r\n',
+    '\t\v\f\r\u1680\u2000\u200a\u2028\u2029\u202f\u205f\u3000\ufeff\n\u0085',
+  ];
+  for (const markdown of samples) {
+    const body = bodyText(markdown);
+    assert.deepEqual(textStats(markdown), {
+      characters: Array.from(body).length,
+      nonemptyLines: body.split('\n').filter(line => line.trim()).length,
+    });
+  }
 });
 test('a saved shelf order is stable when a book is added', () => {
   const projects = ['海风','新书','新增','灯塔'].map((name,id) => ({ id, name }));

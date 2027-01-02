@@ -22,6 +22,7 @@ class WritingNote {
   }
   dispose() {
     clearTimeout(this.saveTimer);
+    this.v.plugin.store?.flush().catch(notify);
     this.sequence++;
     this.disposed=true;
     this.component?.unload();
@@ -211,16 +212,19 @@ class WritingNote {
       }
     };
     if (doc.draft) scheduleSave();
+    let pending;
     input.addEventListener('input',()=>{
-      const serial=this.sequence;
-      status.textContent=tr('保留草稿中…');
+      if (status.textContent!==tr('保留草稿中…')) status.textContent=tr('保留草稿中…');
       const value=input.value;
       if (input.liveView) cancel.hidden=value===doc.text;
       scheduleSave();
-      doc.update(value).then(()=>{
-        if (this.sequence!==serial || input.value!==value || this.saving) return;
+      const saving=doc.update(value,false,true);
+      if (saving===pending) return;
+      pending=saving;
+      saving.then(()=>{
+        if (this.field!==input || this.saving || v.plugin.store.deferred) return;
         status.textContent=doc.conflict?tr('原文已变化'):doc.draft?tr('草稿已保留'):tr('编辑 Markdown');
-      }).catch(()=>{status.textContent=tr('草稿未落盘，请保存');});
+      }).catch(()=>{if (this.field===input) status.textContent=tr('草稿未落盘，请保存');});
     });
     if (this.pending) this.reveal(this.pending);
   }
@@ -260,6 +264,7 @@ class WritingNote {
     controls.forEach(b=>b.disabled=true);
     status.textContent=tr('正在保存…');
     try {
+      await this.v.plugin.store?.flush().catch(notify);
       doc.assertCurrent();
       if (doc.conflict || await this.v.app.vault.read(doc.file)!==doc.original) {
         if (automatic) status.textContent=tr('原文已变化');

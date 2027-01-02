@@ -6,7 +6,9 @@ const { RELATED, definitions, widgetType } = require('./layout');
 const { clamp } = require('./core');
 const { loadSpace, layoutSnapshot, systemPanels, lanes, panelId, placePanel, railGeometry, fitFrame, isNotePath } = require('./writing-layout');
 const { openPanels, widgetRows } = require('./writing-picker');
-const { createCard, renderCard, destroyCard } = require('./writing-card');
+const { createCard, renderCard, renderCardBody, destroyCard } = require('./writing-card');
+
+const refreshPriority = { change:0, layout:0, open:1, chapter:2, language:3, materials:4, index:5 };
 
 class WritingSpace {
   constructor(writer) {
@@ -16,6 +18,9 @@ class WritingSpace {
     this.state=loadSpace(settings.writingSpaces[activeProjectId],settings.immersivePanels,settings.immersiveWidths);
     if (settings.writingSpaces[activeProjectId]) settings.writingSpaces[activeProjectId]=this.state;
     this.cards=new Map();
+    this.dependencies={ chapter:new Set(), index:new Set(), materials:new Set(), floats:new Set(), notes:new Map() };
+    this.deferred=new Map();
+    this.lastNoteFile=null;
     this.rails={};
     this.priority='right';
     this.depth=1;
@@ -110,7 +115,7 @@ class WritingSpace {
     }
     if (!this.floats) this.floats=div(root,'ns-flow-floats');
     else root.appendChild(this.floats);
-    this.refresh('chapter');
+    this.refresh('layout');
   }
   rail(lane) {
     const left=lane==='left', label=left?tr('左栏'):tr('右栏');
@@ -152,7 +157,8 @@ class WritingSpace {
     };
     return {box,name,list};
   }
-  refresh(reason='change') {
+  refresh(reason='change', changes={}) {
+    if (['chapter','index','materials'].includes(reason)) return this.refreshData(reason,changes);
     if (reason === 'language') {
       this.restore();
       for (const side of ['left','right']) {
@@ -170,19 +176,42 @@ class WritingSpace {
     for (const [id,rec] of this.cards) {
       if (ids.has(id)) continue;
       if (this.wide?.rec===rec) this.restore();
+      this.deferred.delete(rec);
       destroyCard(rec);this.cards.delete(id);
     }
     const counts={left:0,right:0,float:0};
     for (const item of this.state.items) {
       const id=panelId(item);
       let rec=this.cards.get(id);
-      if (!rec) { rec=createCard(this,item);this.cards.set(id,rec); }
+      if (!rec) {
+        rec=createCard(this,item);this.cards.set(id,rec);
+        rec.body.addEventListener('focusout',e=>{
+          if (!rec.body.contains(e.relatedTarget)) queueMicrotask(()=>this.flushCard(rec));
+        });
+      }
       rec.item=item;
       const target=item.lane==='float'?this.floats:this.rails[item.lane].list;
       const next=target.children[counts[item.lane]++];
       if (next!==rec.box) target.insertBefore(rec.box,next || null);
-      try { renderCard(this,rec,reason); }
+      try { renderCard(this,rec,reason,false); }
       catch (e) { rec.body.textContent=tr('无法显示面板。')+e.message; }
+    }
+    this.indexDependencies();
+    // Geometry determines whether a rail is visible. Calculate it before
+    // mounting panel bodies so closed rails never start background queries.
+    this.refreshingLayout=true;
+    try { this.writer.fit(); }
+    finally { this.refreshingLayout=false; }
+    const noteFile=this.currentNoteFile();
+    const noteChanged=noteFile!==this.lastNoteFile;
+    this.lastNoteFile=noteFile;
+    for (const rec of this.cards.values()) {
+      if (this.visible(rec)) this.updateCard(rec,reason);
+      else this.deferCard(rec,reason);
+      if (noteChanged && rec.widget?.type==='library') {
+        if (this.visible(rec)) this.updateCard(rec,'open');
+        else this.deferCard(rec,'open');
+      }
     }
     for (const side of ['left','right']) {
       const {name,list}=this.rails[side];
@@ -202,8 +231,82 @@ class WritingSpace {
       for (const [id,title] of options) el(this.quick,'option','',title).value=id;
       this.quick.value='';
     }
-    this.writer.fit();
     this.writer.updateStats();
+  }
+  currentNoteFile() { return this.writer.imm?.file?.path || null; }
+  indexDependencies() {
+    const deps=this.dependencies={ chapter:new Set(), index:new Set(), materials:new Set(), floats:new Set(), notes:new Map() };
+    for (const rec of this.cards.values()) {
+      const {kind,key}=rec.item, type=rec.widget?.type;
+      if (rec.item.lane==='float') deps.floats.add(rec);
+      if (kind==='note') { deps.notes.set(key,rec);continue; }
+      if (type==='library') { deps.materials.add(rec);continue; }
+      if (kind==='chapters' || kind==='info' || kind==='memory' ||
+          (type && type!=='notes')) deps.chapter.add(rec);
+      if (deps.chapter.has(rec) || kind==='globalMemory') deps.index.add(rec);
+    }
+  }
+  visible(rec) {
+    if (rec.item.collapsed) return false;
+    if (this.wide?.rec===rec) return true;
+    return rec.item.lane==='float' ? !this.floats?.hidden : !!this.geometry?.[rec.item.lane];
+  }
+  deferCard(rec,reason) {
+    const prior=this.deferred.get(rec);
+    if (!prior || (refreshPriority[reason] ?? 0) > (refreshPriority[prior] ?? 0)) this.deferred.set(rec,reason);
+    if (reason==='index') rec.global?.invalidate();
+    // Removing read-only result containers also prevents pending requests
+    // from painting old results while the panel is hidden.
+    if ((reason==='chapter' || reason==='index') && !this.visible(rec)) {
+      const results=rec.body.querySelectorAll('.ns-memory-snapshot,.ns-memory-items,.ns-motif-results');
+      if (results.length) {
+        for (const node of results) node.remove();
+        rec.signature=null;
+      }
+    }
+  }
+  updateCard(rec,reason) {
+    const pending=this.deferred.get(rec);
+    if (pending && (refreshPriority[pending] ?? 0) > (refreshPriority[reason] ?? 0)) reason=pending;
+    try {
+      if (!renderCardBody(this,rec,reason)) { this.deferCard(rec,reason);return; }
+      this.deferred.delete(rec);
+    } catch (e) {
+      this.deferred.delete(rec);
+      rec.body.textContent=tr('无法显示面板。')+e.message;
+    }
+  }
+  flushCard(rec) {
+    if (!this.active || !this.deferred.has(rec) || !this.visible(rec) || !rec.box.isConnected) return;
+    this.updateCard(rec,this.deferred.get(rec));
+  }
+  refreshData(reason,changes={}) {
+    if (!this.active || !this.floats) return;
+    const deps=this.dependencies;
+    const targets=new Set(deps[reason] || []);
+    if (reason==='index' && changes.materials) for (const rec of deps.materials) targets.add(rec);
+    for (const rec of targets) {
+      if (this.visible(rec)) this.updateCard(rec,reason);
+      else this.deferCard(rec,reason);
+    }
+    if (reason==='chapter') {
+      const file=this.currentNoteFile();
+      if (file!==this.lastNoteFile) {
+        for (const path of [this.lastNoteFile,file]) {
+          const rec=deps.notes.get(path);
+          if (rec) {
+            renderCard(this,rec,'chapter',false);
+            if (this.visible(rec)) this.updateCard(rec,'chapter');
+            else this.deferCard(rec,'chapter');
+          }
+        }
+        for (const rec of deps.materials) {
+          if (this.visible(rec)) this.updateCard(rec,'open');
+          else this.deferCard(rec,'open');
+        }
+        this.lastNoteFile=file;
+      }
+    }
   }
   fit(width, height, dock, focus) {
     const g=this.geometry=railGeometry(this.state,width,dock,this.priority,this.drawer,focus);
@@ -223,11 +326,13 @@ class WritingSpace {
     if (this.floats) {
       this.floats.hidden=focus;
       let index=0;
-      for (const rec of this.cards.values()) {
-        if (rec.item.lane!=='float') continue;
+      for (const rec of this.dependencies.floats) {
         const frame=fitFrame(rec.item,width-dock,height,index++);
         Object.assign(rec.box.style,{left:frame.x+'px',top:frame.y+'px',width:frame.width+'px',height:frame.height+'px'});
       }
+    }
+    if (!this.refreshingLayout) {
+      for (const rec of [...this.deferred.keys()]) this.flushCard(rec);
     }
     return {left:g.overlay==='left'?0:g.left,right:dock+(g.overlay==='right'?0:g.right)};
   }
@@ -337,6 +442,7 @@ class WritingSpace {
     const rec=this.open({kind:'widget',key:target.name});
     if (target.widget?.type==='library') {
       rec.body.querySelector(target.mode==='layout'?'.ns-library-tab':'.ns-library-notes')?.click();
+      if (target.mode!=='layout') rec.body.querySelector('.ns-related-long-tab')?.click();
     }
     const input=rec.body.querySelector('.ns-note:not([hidden])');
     if (input && target.from && target.to) {
@@ -386,6 +492,7 @@ class WritingSpace {
     this.restore();
     for (const rec of this.cards.values()) destroyCard(rec);
     this.cards.clear();
+    this.deferred.clear();
   }
 }
 module.exports = { WritingSpace };

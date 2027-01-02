@@ -6,13 +6,15 @@ const { libraryGroups, libraryTitle, DOC_LABELS, widgetDocuments, sourceLabel } 
 const { linkedPaths, noteTitle, renameNote, linkNote, addMaterial } = require('./material-actions');
 const { trashNote,clearCardNote }=require('./note-removal');
 const { pointDoc } = require('./assistant-context');
+const { relatedTips } = require('./related-tips');
 
 function materialCard(v, w, body, makeNote, edit, open, detach) {
   const filters = open ? (v.filters.writingMaterials ||= new Map()) : (v.filters.materials ||= new Map());
   const signature = JSON.stringify([v.activeProjectId, w.source, w.sourceError]);
   const prior = filters.get(w.name);
   if (prior?.signature !== signature) {
-    filters.set(w.name, { signature, note:!!prior?.note, query:'', type:'', closed:new Set() });
+    filters.set(w.name, { signature, project:v.activeProjectId, note:!!prior?.note,
+      longNotes:prior?.project===v.activeProjectId && !!prior?.longNotes, query:'', type:'', closed:new Set() });
   }
   const state = filters.get(w.name);
   const docs = widgetDocuments(v.documents, w).map(d=>{
@@ -62,25 +64,46 @@ function materialCard(v, w, body, makeNote, edit, open, detach) {
     finally { refresh.disabled = false; }
   });
   const catalog = div(card, 'ns-material-catalog');
+  let tipPane, noteTabs, tipTab, longTab;
+  if (w.global) {
+    noteTabs=div(card,'ns-related-note-tabs');
+    tipTab=button(noteTabs,tr('灵感'),'',()=>{state.longNotes=false;show(true);},'ns-related-tip-tab');
+    longTab=button(noteTabs,tr('长笔记'),'',()=>{state.longNotes=true;show(true);},'ns-related-long-tab');
+    tipPane=relatedTips(v,card);
+  }
   const note = makeNote(card);
+  let hasContent;
   const syncIndicator = () => {
-    notes.classList.toggle('has-content', !!note.value.trim());
-    clear.hidden=!state.note || !note.value.trim();
-    notes.title = note.value.trim() ? tr('查看和编辑卡片笔记') : tr('写一条卡片笔记');
+    const content=/\S/.test(note.value);
+    const tips=w.global ? v.settings.relatedTips?.[v.activeProjectId] : null;
+    const hasTips=Array.isArray(tips) && tips.some(item=>typeof item?.text==='string' && /\S/.test(item.text));
+    notes.classList.toggle('has-content',content || hasTips);
+    if (content===hasContent) return;
+    hasContent=content;
+    clear.hidden=!state.note || (w.global && !state.longNotes) || !content;
+    notes.title=w.global ? tr('查看灵感和长笔记') : content ? tr('查看和编辑卡片笔记') : tr('写一条卡片笔记');
   };
+  tipPane?.addEventListener('ns-related-tips-change',syncIndicator);
   note.addEventListener('input', syncIndicator);
   syncIndicator();
   function show(value) {
     state.note = value;
     library.setAttribute('aria-pressed', String(!value));
     notes.setAttribute('aria-pressed', String(value));
-    note.hidden = !value;
-    card.querySelector('.ns-note-tools').hidden = !value;
+    const long=value && (!w.global || state.longNotes);
+    if (noteTabs) {
+      noteTabs.hidden=!value;
+      tipPane.hidden=!value || state.longNotes;
+      tipTab.setAttribute('aria-pressed',String(!state.longNotes));
+      longTab.setAttribute('aria-pressed',String(!!state.longNotes));
+    }
+    note.hidden = !long;
+    card.querySelector('.ns-note-tools').hidden = !long;
     const rendered=card.querySelector('.ns-quick-preview');
-    if (rendered) { rendered.hidden=!value; note.hidden=true; }
+    if (rendered) { rendered.hidden=!long; note.hidden=true; }
     catalog.hidden = value;
     configure.hidden = value;
-    clear.hidden=!value || !note.value.trim();
+    clear.hidden=!long || !hasContent;
     add.hidden = !w.global;
   }
   show(state.note);
@@ -95,7 +118,15 @@ function materialCard(v, w, body, makeNote, edit, open, detach) {
     return;
   }
   const controls = div(catalog, 'ns-material-controls');
-  const search = searchBox(controls, tr('文件或目录'), state.query, q => { state.query = q; draw(); });
+  let searchTimer;
+  const search = searchBox(controls, tr('文件或目录'), state.query, q => {
+    state.query=q;
+    if (docs.length+linked.length<150) return draw();
+    clearTimeout(searchTimer);
+    list.inert=true;
+    list.setAttribute('aria-busy','true');
+    searchTimer=setTimeout(()=>{if (list.isConnected) draw();},120);
+  });
   search.setAttribute('aria-label', tr('按资料标题或目录搜索'));
   const filter = select(controls, tr('筛选资料类型'), [['', tr('全部')], ...Object.entries(DOC_LABELS).map(([key,label])=>[key,tr(label)])], state.type,
     value => { state.type = value; draw(); });
@@ -103,8 +134,9 @@ function materialCard(v, w, body, makeNote, edit, open, detach) {
   const list = div(catalog, 'ns-library-list');
   function markOpen() {
     const space=v.writer.space;
+    const panels=new Map((space?.state.items || []).filter(i=>i.kind==='note').map(i=>[i.key,i]));
     for (const link of list.querySelectorAll('.ns-library-item')) {
-      const item=space?.state.items.find(i=>i.kind==='note' && i.key===link.dataset.notePath);
+      const item=panels.get(link.dataset.notePath);
       const active=link.dataset.notePath && v.writer.imm?.file?.path===link.dataset.notePath;
       const dest=active ? tr('主编辑区') : item ? tr(({left:'左栏',right:'右栏',float:'浮窗'})[item.lane]) : '';
       link.setAttribute('aria-current',String(!!dest));
@@ -145,6 +177,9 @@ function materialCard(v, w, body, makeNote, edit, open, detach) {
     });
   }
   function draw() {
+    clearTimeout(searchTimer);
+    list.inert=false;
+    list.removeAttribute('aria-busy');
     list.replaceChildren();
     const query=state.query.trim().toLowerCase();
     const matches=linked.filter(file=>(!filter.value || filter.value==='note') &&

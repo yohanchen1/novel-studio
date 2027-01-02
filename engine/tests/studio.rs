@@ -3,6 +3,54 @@ use serde_json::json;
 use std::fs;
 
 #[test]
+fn index_catalog_is_optional_and_matches_project_show() {
+    let root = std::env::temp_dir().join(format!("ns-index-catalog-{}", std::process::id()));
+    fs::create_dir(&root).unwrap();
+    let mut db = open_memory().unwrap();
+    fs::create_dir(root.join("正文")).unwrap();
+    fs::write(root.join("正文/第二章.md"), "群山有雪。").unwrap();
+    let book = add_project(&db, &root).unwrap();
+
+    let report = call(&mut db, "index_project", &json!({"project": book.id})).unwrap();
+    assert_eq!(report["updated"], 1);
+    assert!(report.get("catalog").is_none());
+
+    let report = call(&mut db, "index_project", &json!({
+        "project": book.id, "include_catalog": true
+    })).unwrap();
+    let shown = call(&mut db, "project_show", &json!({"project": book.id})).unwrap();
+    assert_eq!(report["unchanged"], 1);
+    assert_eq!(report["catalog"], shown);
+
+    // An unchanged hash with a stale chapter number must still be repaired.
+    db.execute("UPDATE documents SET chapter_no = 9 WHERE project_id = ?1", [&book.id]).unwrap();
+    let report = call(&mut db, "index_project", &json!({
+        "project": book.id, "include_catalog": "true"
+    })).unwrap();
+    assert_eq!(report["updated"], 1);
+    assert_eq!(report["catalog"]["documents"][0]["chapter_no"], 2);
+
+    fs::write(root.join("正文/第三章.md"), "山间晴。").unwrap();
+    assert!(call(&mut db, "index_project", &json!({
+        "project": book.id, "include_catalog": []
+    })).is_err());
+    let shown = call(&mut db, "project_show", &json!({"project": book.id})).unwrap();
+    assert_eq!(shown["documents"].as_array().unwrap().len(), 1);
+    let report = call(&mut db, "index_project", &json!({
+        "project": book.id, "include_catalog": false
+    })).unwrap();
+    assert_eq!(report["updated"], 1);
+    assert!(report.get("catalog").is_none());
+
+    let definitions = novel_memory_engine::tool_defs();
+    for (name, expected) in [("index_project", true), ("project_show", false)] {
+        let tool = definitions.iter().find(|t| t["name"] == name).unwrap();
+        assert_eq!(tool["inputSchema"]["properties"].get("include_catalog").is_some(), expected);
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn rename_keeps_the_project_identity_and_index() {
     let mut db = open_memory().unwrap();
     let temp = std::env::temp_dir().join(format!("ns-move-{}", std::process::id()));

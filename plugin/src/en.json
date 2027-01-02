@@ -1203,5 +1203,19 @@
   "仅删除这份未保存草稿。": "Delete only this unsaved draft.",
   "正文请在章节目录中管理": "Manage chapters in the chapter list.",
   "删除笔记": "Delete note",
-  "清空笔记会保留卡片。删除整张卡片会同时移除布局中的面板。两种操作都可在修改记录中撤销。": "Clear the note to keep the card, or delete the card and remove it from layouts. Both actions can be undone in revision history."
+  "清空笔记会保留卡片。删除整张卡片会同时移除布局中的面板。两种操作都可在修改记录中撤销。": "Clear the note to keep the card, or delete the card and remove it from layouts. Both actions can be undone in revision history.",
+  "灵感": "Ideas",
+  "长笔记": "Long notes",
+  "查看灵感和长笔记": "View ideas and long notes",
+  "保存失败，请检查磁盘状态。": "Save failed. Check the disk state.",
+  "记下一个灵感…": "Capture an idea…",
+  "添加灵感": "Add idea",
+  "还没有灵感记录": "No ideas yet",
+  "编辑灵感": "Edit idea",
+  "灵感已变化，请重新编辑": "This idea changed. Reopen it to edit.",
+  "取消置顶": "Unpin idea",
+  "置顶灵感": "Pin idea",
+  "删除灵感": "Delete idea",
+  "确定删除这条灵感？": "Delete this idea?",
+  "加载更多": "Load more"
 }

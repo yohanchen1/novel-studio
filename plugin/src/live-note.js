@@ -4,6 +4,7 @@ const { tr } = require('./i18n');
 const { imageFile } = require('./note-tools');
 
 let cm;
+const observers=new WeakMap();
 try {
   cm={...require('@codemirror/state'),...require('@codemirror/view'),...require('@codemirror/commands')};
 } catch { /* A host without CodeMirror can still use the plain Markdown editor. */ }
@@ -15,6 +16,36 @@ function headerEnd(doc) {
     if (/^(?:---|\.\.\.)[ \t]*$/.test(line.text)) return line.to;
   }
   return 0;
+}
+
+function updatedHeader(end, transaction) {
+  const firstLine=transaction.startState.doc.line(1);
+  if (!end && /^\uFEFF?---[ \t]*$/.test(firstLine.text)) return headerEnd(transaction.state.doc);
+  return transaction.changes.touchesRange(0,end || firstLine.to) ?
+    headerEnd(transaction.state.doc) : end;
+}
+
+function watchField(field) {
+  const doc=field.ownerDocument;
+  let watch=observers.get(doc);
+  if (!watch) {
+    const fields=new Set();
+    const observer=new doc.defaultView.MutationObserver(()=>{
+      for (const entry of fields) {
+        if (entry.isConnected) continue;
+        fields.delete(entry);
+        entry.liveView.destroy();
+      }
+      if (!fields.size) {
+        observer.disconnect();
+        observers.delete(doc);
+      }
+    });
+    observer.observe(doc.body,{childList:true,subtree:true});
+    watch={fields,observer};
+    observers.set(doc,watch);
+  }
+  watch.fields.add(field);
 }
 
 function properties() {
@@ -39,7 +70,7 @@ function properties() {
   }
   return StateField.define({
     create:state=>get(state,headerEnd(state.doc)),
-    update:(prev,t)=>t.docChanged || t.selection?get(t.state,t.docChanged?headerEnd(t.newDoc):prev.end):prev,
+    update:(prev,t)=>t.docChanged || t.selection?get(t.state,t.docChanged?updatedHeader(prev.end,t):prev.end):prev,
     provide:field=>EditorView.decorations.from(field,value=>value.decorations)
   });
 }
@@ -61,10 +92,9 @@ function decorations(v,source) {
   const imagePattern=/!\[\[([^\]\n]+)\]\]|!\[[^\]\n]*\]\(([^)\n]+)\)/g;
   const formatPattern=/(\*\*|~~|==|`|\*)(.+?)\1/g;
   const styles={'**':'strong','*':'em','~~':'del','==':'mark','`':'code'};
-  function render(view) {
+  function render(view,end) {
     const items=[], {doc,selection}=view.state;
     const hide=Decoration.replace({});
-    const end=headerEnd(doc);
     for (const range of view.visibleRanges) {
       for (let line=doc.lineAt(range.from);line.from<=range.to;) {
         const editing=selection.ranges.some(r=>r.from<=line.to && r.to>=line.from);
@@ -129,9 +159,13 @@ function decorations(v,source) {
     return Decoration.set(items,true);
   }
   return ViewPlugin.fromClass(class {
-    constructor(view) { this.decorations=render(view); }
+    constructor(view) {
+      this.end=headerEnd(view.state.doc);
+      this.decorations=render(view,this.end);
+    }
     update(u) {
-      if (u.docChanged || u.viewportChanged || u.selectionSet) this.decorations=render(u.view);
+      if (u.docChanged) this.end=updatedHeader(this.end,u);
+      if (u.docChanged || u.viewportChanged || u.selectionSet) this.decorations=render(u.view,this.end);
     }
   },{decorations:p=>p.decorations});
 }
@@ -167,18 +201,20 @@ function noteField(v,parent,cls,text,source,placeholder='') {
     changes:{from,to,insert},selection:{anchor:from+start,head:from+end},scrollIntoView:true
   });
   field.history=cmd=>cm[cmd](view);
+  let lastDoc, lastText;
   Object.defineProperties(field,{
-    value:{get:()=>view.state.doc.toString()},
+    value:{get:()=>{
+      const doc=view.state.doc;
+      if (doc!==lastDoc) { lastDoc=doc;lastText=doc.toString(); }
+      return lastText;
+    }},
     selectionStart:{get:()=>view.state.selection.main.from},
     selectionEnd:{get:()=>view.state.selection.main.to},
     readOnly:{get:()=>view.state.readOnly,set:flag=>view.dispatch({effects:lock.reconfigure(EditorState.readOnly.of(flag))})}
   });
-  const observer=new MutationObserver(()=>{
-    if (!field.isConnected) {observer.disconnect();view.destroy();}
-  });
-  observer.observe(parent.ownerDocument.body,{childList:true,subtree:true});
+  watchField(field);
   return field;
 }
 
 const liveAvailable=!!globalThis.document?.createRange && !!cm?.EditorView && !!cm?.EditorState && !!cm?.history;
-module.exports={noteField,liveAvailable};
+module.exports={noteField,liveAvailable,headerEnd,updatedHeader};

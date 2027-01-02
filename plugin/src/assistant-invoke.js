@@ -37,10 +37,13 @@ function selected(a) {
   }
   const live=focus?.closest?.('.ns-live-note');
   if (live && owns(v,live)) {
-    const text=live.value.slice(live.selectionStart,live.selectionEnd);
-    return text.trim()?{node:live,text,rect:()=>live.liveView.coordsAtPos(live.selectionEnd)}:null;
+    const view=live.liveView, range=view.state.selection.main;
+    if (range.empty) return null;
+    const text=view.state.doc.sliceString(range.from,range.to);
+    return text.trim()?{node:live,text,rect:()=>view.coordsAtPos(view.state.selection.main.to)}:null;
   }
   if (focus?.matches?.('textarea.ns-note, textarea.ns-space-source') && owns(v,focus)) {
+    if (focus.selectionStart===focus.selectionEnd) return null;
     const text=focus.value.slice(focus.selectionStart,focus.selectionEnd);
     return text.trim()?{node:focus,text,rect:()=>focus.getBoundingClientRect()}:null;
   }

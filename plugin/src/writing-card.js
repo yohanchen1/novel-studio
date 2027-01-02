@@ -128,9 +128,10 @@ function sizeCard(rec) {
   box.classList.toggle('is-sized',Number.isFinite(item.height));
 }
 
-function renderCard(space,rec,reason) {
-  const {item,body,box}=rec, v=space.v, writer=space.writer;
+function renderCard(space,rec,reason,bodyAllowed=true) {
+  const {item,box}=rec, writer=space.writer;
   const {title,widget}=space.describe(item);
+  rec.title=title;rec.widget=widget;
   rec.label.textContent=title;
   if (rec.pin) {
     const label = item.follow ? tr('取消跟随并保留这篇笔记') : tr('在此面板切换笔记');
@@ -158,6 +159,12 @@ function renderCard(space,rec,reason) {
   box.dataset.widgetType=widget?.type || '';
   box.classList.toggle('is-related',!!widget?.global);
   sizeCard(rec);
+  return bodyAllowed ? renderCardBody(space,rec,reason,widget) : true;
+}
+
+function renderCardBody(space,rec,reason,widget=rec.widget) {
+  const {item,body,box}=rec, v=space.v, writer=space.writer;
+  const title=rec.title;
   const sameFile=item.kind==='note' && item.key===writer.imm.file?.path;
   if (item.kind==='note') {
     if (!rec.note || rec.notePath!==item.key || rec.sameFile!==sameFile || (reason==='language' && !rec.note.saving && !rec.note.field)) {
@@ -166,20 +173,41 @@ function renderCard(space,rec,reason) {
       rec.sameFile=sameFile;
       rec.note=new WritingNote(space,item,body);
     }
-    return;
+    return true;
   }
   if (item.kind === 'chapters' && rec.catalog && rec.language === isEnglish()) {
-    if (reason === 'index' || reason === 'chapter') rec.catalog();
-    return;
+    if (reason === 'index' || reason === 'chapter') rec.catalog(reason);
+    return true;
   }
-  const chapterScoped = item.kind !== 'globalMemory' && !['library','notes'].includes(widget?.type);
-  const signature = JSON.stringify([isEnglish(), item.kind, widget, chapterScoped ? writer.doc?.rel_path : null, chapterScoped ? v.at : null]);
+  if (item.kind === 'globalMemory' && rec.global && rec.language === isEnglish()) {
+    if (reason === 'index') rec.global.refresh();
+    return true;
+  }
+  if (widget?.type==='library' && reason==='open' && body.querySelector('.ns-materials')) {
+    body.querySelector('.ns-materials').refreshOpen?.();
+    return true;
+  }
+  const scope = item.kind==='info' ? [writer.doc?.rel_path,writer.doc?.title,writer.doc?.chapter_no]
+    : item.kind==='memory' ? [writer.doc?.rel_path,v.at]
+    : widget && !['library','notes'].includes(widget.type) ? [v.at,widget.type==='rhythm' ? v.lastDoc?.rel_path : null]
+    : [];
+  const signature = JSON.stringify([isEnglish(), item.kind, widget, scope]);
   const note=body.querySelector('.ns-note');
   const stale=note && note.value!==(v.layout().notes?.[item.key] || '');
   const keyword=body.querySelector('.ns-motif-results') && (v.layout().queries?.[item.key] || '');
-  const refreshMaterials=reason==='materials' && widget?.type==='library';
-  const refreshIndex=reason==='index' && widget?.type!=='notes' && !body.contains(v.doc.activeElement);
-  if (rec.signature===signature && !stale && rec.keyword===keyword && !refreshMaterials && !refreshIndex) return;
+  const refreshMaterials=['materials','index'].includes(reason) && widget?.type==='library';
+  const refreshIndex=reason==='index' && (item.kind==='memory' ||
+    (widget && !['notes','library'].includes(widget.type)));
+  if (rec.signature===signature && !stale && rec.keyword===keyword && !refreshMaterials && !refreshIndex) return true;
+  // A note or a search field may contain an active selection or composition.
+  // Retry the update after focus leaves the card instead of replacing it here.
+  const active=v.doc.activeElement;
+  if (body.contains(active) && active?.matches?.('input,textarea,select,[contenteditable="true"],.cm-content')) return false;
+  const oldMotif=widget?.type==='motif' && body.querySelector('.ns-row .ns-field');
+  const motifDraft=oldMotif && oldMotif.value.trim() !== (rec.keyword || '')
+    ? {value:oldMotif.value, start:oldMotif.selectionStart, end:oldMotif.selectionEnd} : null;
+  rec.catalog?.dispose?.(); rec.catalog=null;
+  rec.global?.invalidate(); rec.global=null;
   rec.signature=signature;
   body.replaceChildren();
   body.className='ns-flow-body'+(widget?' ns-widget-content':'');
@@ -195,19 +223,33 @@ function renderCard(space,rec,reason) {
       detach:file=>space.openFile(file,{lane:'float',pin:true}),
       memory:key=>memoryPanel(v,key),
     });
+    if (motifDraft) {
+      const input=body.querySelector('.ns-row .ns-field');
+      if (input) {
+        input.value=motifDraft.value;
+        input.setSelectionRange?.(motifDraft.start,motifDraft.end);
+      }
+    }
   } else if (item.kind === 'globalMemory') {
+    rec.language = isEnglish();
     body.classList.add('ns-global-memory');
-    globalMemory(writer, body);
+    rec.global=globalMemory(writer, body);
   } else if (item.kind === 'chapters') {
     rec.language = isEnglish();
     rec.catalog = writingPanel(writer, item.kind, body);
-  } else writingPanel(writer,item.kind,body);
+  } else {
+    writingPanel(writer,item.kind,body);
+    if (item.kind==='info') writer.updateStats();
+  }
   rec.keyword=body.querySelector('.ns-motif-results') && (v.layout().queries?.[item.key] || '');
+  return true;
 }
 
 function destroyCard(rec) {
   rec.cancelDrag?.();
   rec.note?.dispose();
+  rec.catalog?.dispose?.();
+  rec.global?.invalidate();
   rec.box.remove();
 }
-module.exports = { createCard,renderCard,destroyCard };
+module.exports = { createCard,renderCard,renderCardBody,destroyCard };

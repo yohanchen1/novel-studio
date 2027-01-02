@@ -3,6 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const Module = require('node:module');
 const { loadSettings } = require('../src/core');
+const { SettingsWriter } = require('../src/settings-writer');
 
 const original = Module._load;
 Module._load = function (name) {
@@ -31,12 +32,37 @@ class Element {
     this.clientWidth = 840;
   }
   setAttribute(key, value) { this[key] = value; }
+  removeAttribute(key) { delete this[key]; }
   appendChild(child) { this.children.push(child); child.parentNode = this; }
+  get firstElementChild() { return this.children[0] || null; }
+  get nextElementSibling() {
+    if (!this.parentNode) return null;
+    return this.parentNode.children[this.parentNode.children.indexOf(this) + 1] || null;
+  }
+  insertBefore(child, reference) {
+    if (child === reference) return child;
+    child.remove();
+    const index = reference ? this.children.indexOf(reference) : this.children.length;
+    if (index < 0) throw Error('Reference child is missing');
+    this.children.splice(index, 0, child); child.parentNode = this;
+    return child;
+  }
+  prepend(child) { this.insertBefore(child, this.firstElementChild); }
+  remove() {
+    if (!this.parentNode) return;
+    const siblings = this.parentNode.children, index = siblings.indexOf(this);
+    if (index >= 0) siblings.splice(index, 1);
+    this.parentNode = null;
+  }
+  contains(child) { return child === this || this.children.some(node => node.contains(child)); }
+  focus() {}
+  getBoundingClientRect() { return { top: 0, height: 36 }; }
   replaceChildren(...nodes) { this.children = nodes; }
   addEventListener(name, handler) {
     const previous = this.events[name];
     this.events[name] = event => { previous?.(event); return handler(event); };
   }
+  removeEventListener(name) { delete this.events[name]; }
   querySelector(selector) { return this.byClass(selector.slice(1))[0] || null; }
   byClass(name) {
     const children = this.children.flatMap(child => child.byClass(name));
@@ -50,7 +76,8 @@ function sample(t, createView = plugin => new StudioView({}, plugin)) {
   const settings = loadSettings({ covers: { p: 'data:image/png;base64,AA==' }, layouts: {
     p: { custom: [{ name: '素材卡', type: 'library' }, { name: '备忘', type: 'notes' }], notes: { 备忘: '保留这段话' } },
   } });
-  const v = createView({ settings, callEngine: async () => ({ entities: [], events: [] }), saveSettings:async () => {} });
+  const store = new SettingsWriter(settings,async () => {});
+  const v = createView({ settings, store, callEngine: async () => ({ entities: [], events: [] }), saveSettings:async () => {} });
   v.root = new Element('section');
   v.projects = [{ id: 'p', name: '测试作品' }];
   v.index.set('p', { documents: [
@@ -58,7 +85,7 @@ function sample(t, createView = plugin => new StudioView({}, plugin)) {
     { doc_type: 'setting', rel_path: '设定/人物.md', char_len: 16 },
     { doc_type: 'outline', rel_path: '大纲/总纲.md', char_len: 12 },
   ] });
-  t.after(() => v.cleanup());
+  t.after(async () => { v.cleanup(); await store.flush(); });
   return v;
 }
 

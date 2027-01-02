@@ -72,8 +72,38 @@ function vaultPath(base, project, rel) {
   if (!within(base, root) || !within(root, file)) return null;
   return path.relative(base, file).split(path.sep).join('/');
 }
+const frontmatter = /^\uFEFF?---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/;
 function bodyText(markdown) {
-  return markdown.replace(/^\uFEFF?---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/, '').replace(/\r\n/g, '\n');
+  return markdown.replace(frontmatter, '').replace(/\r\n/g, '\n');
+}
+
+// Match bodyText's newline normalization and Unicode code point counts without
+// allocating an array for every character or a second copy of the document.
+function textStats(markdown) {
+  const header = frontmatter.exec(markdown);
+  let characters = 0, nonemptyLines = 0, hasText = false;
+  for (let i = header ? header[0].length : 0; i < markdown.length; i++) {
+    const code = markdown.charCodeAt(i);
+    if (code === 13 && markdown.charCodeAt(i + 1) === 10) continue;
+    characters++;
+    if (code === 10) {
+      hasText = false;
+      continue;
+    }
+    if (code >= 0xD800 && code <= 0xDBFF) {
+      const next = markdown.charCodeAt(i + 1);
+      if (next >= 0xDC00 && next <= 0xDFFF) i++;
+    }
+    if (hasText) continue;
+    const whitespace = (code >= 9 && code <= 13) || code === 0x20 || code === 0xA0 ||
+      code === 0x1680 || (code >= 0x2000 && code <= 0x200A) || code === 0x2028 ||
+      code === 0x2029 || code === 0x202F || code === 0x205F || code === 0x3000 || code === 0xFEFF;
+    if (!whitespace) {
+      hasText = true;
+      nonemptyLines++;
+    }
+  }
+  return { characters, nonemptyLines };
 }
 function chapterFileName(number, title, englishFolder = false) {
   if (!Number.isSafeInteger(number) || number < 1 || number > 999999) throw Error(tr('请填写 1 到 999999 之间的章号'));
@@ -83,4 +113,4 @@ function chapterFileName(number, title, englishFolder = false) {
   return '正文/第' + String(number).padStart(4, '0') + '章' + (title ? '-' + title : '') + '.md';
 }
 module.exports = { digest, VIEW, palettes, WRITING, defaults, presetFor, count, clamp, plain, nameOf,
-  chapterName, isChapter, chapters, sortedProjects, loadSettings, within, vaultPath, bodyText, chapterFileName };
+  chapterName, isChapter, chapters, sortedProjects, loadSettings, within, vaultPath, bodyText, textStats, chapterFileName };

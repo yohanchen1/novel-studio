@@ -23,7 +23,7 @@ async function main() {
     const base = path.resolve(__dirname, '../../plugin');
     await page.addStyleTag({path:path.join(base, 'styles.css')});
     await page.addScriptTag({path:path.join(base,'node_modules/lucide/dist/umd/lucide.min.js')});
-    if (process.argv.includes('--live')) {
+    if (process.argv.includes('--live') || process.argv.includes('--tips')) {
       const {buildSync}=require('../../plugin/node_modules/esbuild');
       const cm=buildSync({stdin:{contents:"window.testCM={...require('@codemirror/view'),...require('@codemirror/state'),...require('@codemirror/commands')}",resolveDir:base},
         write:false,bundle:true,platform:'browser'});
@@ -149,7 +149,7 @@ async function main() {
       if (!v.root.querySelector('.ns-book')) throw Error('Missing shelf');
       v.activeProjectId='p';v.go('desk');
     },process.argv.includes('--english')?'en':'zh');
-    if (process.argv.includes('--english') && !demo) {
+    if (process.argv.includes('--english') && !demo && !process.argv.includes('--tips')) {
       await require('./language.cjs')(page);
       assert.deepEqual(errors,[]);
       return;
@@ -160,6 +160,12 @@ async function main() {
       return;
     }
     const card=page.locator('.ns-widget[data-ns-widget="作品相关"]');
+    if (process.argv.includes('--tips')) {
+      await page.evaluate(require('./writing-fixture.cjs'));
+      await require('./related-tips.cjs')(page);
+      assert.deepEqual(errors,[]);
+      return;
+    }
     if (process.argv.includes('--live')) {
       await page.evaluate(require('./writing-fixture.cjs'));
       await require('./live-notes.cjs')(page);
@@ -185,11 +191,12 @@ async function main() {
     }
     const input=card.locator('input[type=search]');
     const files=card.locator('.ns-library-item');
-    const note=card.locator('textarea');
+    const note=card.locator('.ns-note');
     await card.waitFor({timeout:5000});
     assert.equal(await files.count(),6);
     assert.equal(await note.isVisible(),false);
     await card.locator('.ns-library-notes').click();
+    await card.locator('.ns-related-long-tab').click();
     assert.equal(await note.inputValue(),'这条笔记要保留。');
     await note.fill('保留并续写');
     await card.locator('.ns-library-tab').first().click();

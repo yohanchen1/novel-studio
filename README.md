@@ -4,7 +4,7 @@
 
 Write a novel in Obsidian. Keep the draft in the middle, drag a chapter list to one side and float a note over the page. Save the arrangement for this book.
 
-[Download the plugin](https://github.com/yohanchen1/novel-studio/releases/download/3.6.3/novel-studio-3.6.3.zip) · [Sample book](https://github.com/yohanchen1/novel-studio/releases/download/3.6.3/sample-book-en.zip) · [Watch video (48s)](https://yohanchen1.github.io/novel-studio/?film=studio&lang=en)
+[Download the plugin](https://github.com/yohanchen1/novel-studio/releases/download/3.6.4/novel-studio-3.6.4.zip) · [Sample book](https://github.com/yohanchen1/novel-studio/releases/download/3.6.4/sample-book-en.zip) · [Watch video (48s)](https://yohanchen1.github.io/novel-studio/?film=studio&lang=en)
 
 [![Drag the chapter list to the left, dock Story memory below it and resize a floating note. Play the full video.](./media/arrange.en.webp)](https://yohanchen1.github.io/novel-studio/?film=studio&lang=en)
 

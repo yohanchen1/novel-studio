@@ -30,12 +30,12 @@ class NoteDocument {
     this.text=normalize(original);
     return this.text;
   }
-  update(value, rebase=false) {
+  update(value, rebase=false, defer=false) {
     if (!this.version || this.v.activeProjectId!==this.project) throw Error(tr('笔记尚未加载'));
     const drafts=this.v.settings.writingDrafts;
     if (value===this.text) delete drafts[this.key];
     else drafts[this.key]={version:rebase ? this.version : this.draft?.version || this.version,text:value};
-    return this.v.plugin.saveSettings();
+    return defer ? this.v.plugin.store.defer() : this.v.plugin.saveSettings();
   }
   discard() {
     delete this.v.settings.writingDrafts[this.key];

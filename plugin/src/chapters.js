@@ -1,5 +1,6 @@
 'use strict';
 const { tr } = require('./i18n');
+const { catalogWindow } = require('./chapter-window');
 const { pointDoc } = require('./assistant-context');
 const { el, div, span, button, tool, empty, dialog, field, select, searchBox, enter, actions, notify, act } = require('./ui');
 const { chapterFileName, chapterName, plain, count, nameOf, isChapter } = require('./core');
@@ -127,7 +128,7 @@ function renderChapters(v, page) {
   const others = v.documents.filter(d => !isChapter(d));
   const tools = div(page, 'ns-row ns-wrap ns-catalog-tools');
   const type = v.filters.kind || 'chapters';
-  const menu = select(tools, tr('内容范围'), [['chapters', tr('正文 · ') + list.length], ['other', tr('资料 · ') + others.length],
+  select(tools, tr('内容范围'), [['chapters', tr('正文 · ') + list.length], ['other', tr('资料 · ') + others.length],
     ['search', tr('全文检索')], ['grep', tr('精确匹配')]], type, value => {
     v.filters.kind = value;
     v.filters.q = '';
@@ -135,7 +136,7 @@ function renderChapters(v, page) {
   });
   const full = ['search', 'grep'].includes(type);
   const query = searchBox(tools, full ? tr('输入关键词，回车搜索') : tr('按标题或章号筛选'), v.filters.q || '', q => {
-    v.filters.q = q; if (!full || !q.trim()) draw();
+    v.filters.q = q; if (!full || !q.trim()) draw(true);
   });
   let generation = 0;
   const find = async () => {
@@ -166,18 +167,44 @@ function renderChapters(v, page) {
   }
 
   const content = div(page, 'ns-catalog-content');
-  function draw() {
-    generation++; content.replaceChildren();
+  const chapters = type === 'chapters';
+  const grid = chapters && v.settings.chapterStyle === 'grid';
+  const entries = (chapters ? list : others).map(doc => ({ doc, rel_path: doc.rel_path,
+    search: [doc.title, doc.rel_path, doc.chapter_no, docNames[doc.doc_type]].join(' ').toLowerCase() }));
+  let catalog, wrap;
+  v.cleanups?.push(() => catalog?.dispose());
+
+  function render(entry) {
+    const d = entry.doc, selected = chapters && v.lastDoc?.rel_path === d.rel_path;
+    const row = div(wrap, 'ns-doc' + (selected ? ' is-current' : ''));
+    const open = doc => chapters ? v.openImmersive(doc) : v.openRelPath(doc.rel_path);
+    const b = button(row, '', '', () => open(d), 'ns-doc-link');
+    b.title = d.rel_path;
+    span(b, 'ns-index', chapters ? (d.chapter_no == null ? '—' : String(d.chapter_no).padStart(2, '0')) : tr(docNames[d.doc_type]) || tr('资料'));
+    const title = div(b, 'ns-grow');
+    div(title, 'ns-doc-name', chapters ? (nameOf(d) === tr('未命名') ? chapterName(d) : nameOf(d)) : plain(d.title) || d.rel_path.split('/').at(-1));
+    if (!chapters) div(title, 'ns-detail', d.rel_path);
+    if (selected && v.settings.recent[p.id]?.path === d.rel_path) span(b, 'ns-last', tr('上次写到'));
+    span(b, 'ns-word-count', count(d.char_len));
+    tool(row, 'sparkles', chapters ? tr('附上本章正文并指定给助手') : tr('引用资料到助手'), pointDoc(v.assistant, row, d), 'ns-point-button');
+    tool(row, 'arrow-up-right', tr('在 Obsidian 中打开'), () => v.openInObsidian(d.rel_path), 'ns-list-end');
+    return row;
+  }
+
+  function draw(reset = false) {
+    generation++;
     const q = query.value.trim().toLowerCase();
     if (full) {
+      catalog?.dispose(); catalog = null;
+      content.replaceChildren();
       empty(content, 'text-search', type === 'grep' ? tr('逐字查找本书原文') : tr('检索本书正文与资料'), tr('点击结果可在写作页定位到原文。'));
       return;
     }
-    const chapters = menu.value === 'chapters';
-    const docs = (chapters ? list : others).filter(d => !q ||
-      [d.title, d.rel_path, d.chapter_no, docNames[d.doc_type]].join(' ').toLowerCase().includes(q));
+    const docs = q ? entries.filter(entry => entry.search.includes(q)) : entries.slice();
     if (v.filters.descending) docs.reverse();
     if (!docs.length) {
+      catalog?.dispose(); catalog = null;
+      content.replaceChildren();
       const box = empty(content, q ? 'search' : 'book-open', q ? tr('没有匹配的内容') : chapters ? tr('从第一句话开始') : tr('还没有参考资料'),
         q ? tr('换一个关键词试试。') : chapters ? tr('创建第一章，或先浏览设定与大纲。') : '');
       if (!q && chapters) {
@@ -186,31 +213,28 @@ function renderChapters(v, page) {
       }
       return;
     }
-    const grid = chapters && v.settings.chapterStyle === 'grid';
-    const wrap = div(content, 'ns-catalog' + (grid ? ' is-grid' : ''));
-    if (!grid) {
-      const top = div(wrap, 'ns-catalog-labels');
-      span(top, 'ns-index', chapters ? tr('章号') : tr('类型'));
-      span(top, 'ns-grow', chapters ? tr('章节标题') : tr('资料'));
-      span(top, 'ns-word-count', tr('字数'));
-      span(top, 'ns-point-button');
-      span(top, 'ns-list-end');
+    if (!catalog) {
+      content.replaceChildren();
+      if (!grid) {
+        const top = div(content, 'ns-catalog-labels');
+        span(top, 'ns-index', chapters ? tr('章号') : tr('类型'));
+        span(top, 'ns-grow', chapters ? tr('章节标题') : tr('资料'));
+        span(top, 'ns-word-count', tr('字数'));
+        span(top, 'ns-point-button');
+        span(top, 'ns-list-end');
+      }
+      wrap = div(content, 'ns-catalog' + (grid ? ' is-grid' : ''));
+      catalog = catalogWindow({ host: wrap, scroller: page, rowHeight: grid ? 120 : 56, gap: grid ? 14 : 0,
+        grid, horizontal: grid, renderItem: render, focusTarget: '.ns-doc-link' });
     }
-    for (const d of docs) {
-      const selected = chapters && v.lastDoc?.rel_path === d.rel_path;
-      const row = div(wrap, 'ns-doc' + (selected ? ' is-current' : ''));
-      const b = button(row, '', '', () => chapters ? v.openImmersive(d) : v.openRelPath(d.rel_path), 'ns-doc-link');
-      b.title = d.rel_path;
-      span(b, 'ns-index', chapters ? (d.chapter_no == null ? '—' : String(d.chapter_no).padStart(2, '0')) : tr(docNames[d.doc_type]) || tr('资料'));
-      const title = div(b, 'ns-grow');
-      div(title, 'ns-doc-name', chapters ? (nameOf(d) === tr('未命名') ? chapterName(d) : nameOf(d)) : plain(d.title) || d.rel_path.split('/').at(-1));
-      if (!chapters) div(title, 'ns-detail', d.rel_path);
-      if (selected && v.settings.recent[p.id]?.path === d.rel_path) span(b, 'ns-last', tr('上次写到'));
-      span(b, 'ns-word-count', count(d.char_len));
-      tool(row,'sparkles',chapters?tr('附上本章正文并指定给助手'):tr('引用资料到助手'),pointDoc(v.assistant,row,d),'ns-point-button');
-      tool(row, 'arrow-up-right', tr('在 Obsidian 中打开'), () => v.openInObsidian(d.rel_path), 'ns-list-end');
-    }
+    catalog.setItems(docs, { reset });
   }
+  if (!full) query.addEventListener('keydown', e => {
+    if (e.isComposing || e.keyCode === 229 || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key === 'ArrowDown' || e.key === 'Enter') {
+      e.preventDefault(); catalog?.center(0, true);
+    }
+  });
   draw();
   if (full && query.value.trim()) act(find)();
 }

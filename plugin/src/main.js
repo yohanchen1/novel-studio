@@ -88,6 +88,7 @@ module.exports = class NovelStudioPlugin extends Plugin {
 
   onunload() {
     this.disposed = true;
+    this.store?.flush().catch(notify);
     for (const timer of this.timers.values()) clearTimeout(timer);
     this.timers.clear();
     this.bridge.stop();
@@ -159,13 +160,14 @@ module.exports = class NovelStudioPlugin extends Plugin {
     this.timers.delete(id);
     const previous = this.jobs.get(id);
     if (previous) { await previous; return this.index(id); }
-    const task = this.callEngine('index_project', { project: id });
+    const task = this.callEngine('index_project', this.localIndex ? { project: id } : { project: id, include_catalog: true });
     this.jobs.set(id, task);
     try {
       const result = await task;
       const view = this.getStudioView();
-      if (view) await view.refreshProject(id, true, this.localIndex?.catalog(id));
-      return result;
+      const { catalog, ...report } = result;
+      if (view) await view.refreshProject(id, true, this.localIndex?.catalog(id) || catalog);
+      return report;
     } finally { if (this.jobs.get(id) === task) this.jobs.delete(id); }
   }
 

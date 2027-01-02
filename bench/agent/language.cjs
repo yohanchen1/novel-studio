@@ -51,10 +51,11 @@ module.exports=async function checkLanguage(page) {
   await globalMemory.getByLabel('Story memory cutoff').selectOption('1');
   await globalMemory.getByText('北岸站').waitFor();
   assert.equal(await globalMemory.getByText('站台散场').count(),0);
-  const oldText=await page.locator('.cm-content').innerText();
+  const oldText=await page.locator('.workspace-leaf .cm-content').innerText();
   await ref.getByRole('button',{name:'Notes',exact:true}).click();
-  assert.equal(await ref.locator('textarea').inputValue(),'这条笔记要保留。');
-  await ref.locator('textarea').fill('笔记');
+  await ref.getByRole('button',{name:'Long notes',exact:true}).click();
+  assert.equal(await ref.locator('.ns-note').inputValue(),'这条笔记要保留。');
+  await ref.locator('.ns-note').fill('笔记');
   await v.getByLabel('Panels & notes',{exact:true}).click();
   const picker=page.locator('.ns-space-picker');
   await picker.getByRole('checkbox',{name:'Story memory'}).waitFor();
@@ -82,7 +83,7 @@ module.exports=async function checkLanguage(page) {
   assert.equal(await title.innerText(),'Chapter 2 · 下一站');
   await page.keyboard.press('Alt+ArrowLeft');
   await page.waitForFunction(()=>window.testStudio.writer.doc.chapter_no===1);
-  assert.equal(await page.locator('.cm-content').innerText(),oldText);
+  assert.equal(await page.locator('.workspace-leaf .cm-content').innerText(),oldText);
   assert.equal(await page.evaluate(()=>window.testStudio.layout().notes.作品相关),'笔记');
   await page.evaluate(()=>window.testStudio.assistant.open());
   await page.locator('.ns-acp-panel').getByLabel('Writing assistant input').waitFor();

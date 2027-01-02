@@ -10,8 +10,22 @@
   display:flex; flex-direction:column; gap:4px; overflow-y:auto; scrollbar-width:thin;
 }
 .ns-rail .ns-button.ns-brand { justify-content:flex-start; padding:0 7px; font:600 18px/1.2 var(--ns-number); height:82px; gap:9px; }
-.ns-rail .ns-brand .ns-icon { width:33px; height:33px; border-radius:10px 10px 10px 2px; color:var(--ns-bg); background:var(--ns-accent); }
-.ns-rail .ns-brand .ns-icon svg { width:21px; height:21px; stroke-width:1.85; }
+.ns-rail .ns-brand-mark {
+  position:relative; display:block; flex:0 0 33px; width:33px; height:33px; color:var(--ns-accent);
+}
+.ns-rail .ns-brand-mark::before, .ns-rail .ns-brand-mark::after {
+  content:""; position:absolute; inset:0; background:currentColor;
+}
+/* The cover has an N cut out of it. The narrow second shape forms the page edge. */
+.ns-rail .ns-brand-mark::before {
+  clip-path:polygon(evenodd, 15% 16%, 76% 5%, 76% 73%, 15% 86%, 15% 16%,
+    28% 69%, 28% 30%, 37% 28%, 57% 51%, 57% 24%, 66% 22%, 66% 62%,
+    57% 64%, 37% 41%, 37% 67%, 28% 69%);
+}
+.ns-rail .ns-brand-mark::after {
+  opacity:.72;
+  clip-path:polygon(80% 12%, 87% 16%, 87% 81%, 23% 95%, 15% 90%, 23% 89%, 80% 76%);
+}
 .ns-root .ns-rail button.ns-button, .ns-root .ns-compact-tabs button.ns-nav-item, .ns-root .ns-button.ns-breadcrumb {
   background:transparent; border:none; border-radius:7px; box-shadow:none;
 }

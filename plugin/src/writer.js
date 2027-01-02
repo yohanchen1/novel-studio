@@ -1,8 +1,9 @@
 'use strict';
 const { typewriter } = require('./typewriter');
+const { bindWindowBacking } = require('./window-backing');
 const { tr } = require('./i18n');
 const { div, notify, act } = require('./ui');
-const { bodyText, count, clamp } = require('./core');
+const { textStats, count, clamp } = require('./core');
 const { renderWriting, reading, updateChapter } = require('./writing-ui');
 const { WritingSpace } = require('./writing-space');
 const { validateFile, editorMatches } = require('./edits');
@@ -79,7 +80,7 @@ class Writer {
     const v = this.v, { workspace } = v.app;
     if (this.switching) return;
     if (v.review.busy) throw Error(tr('请先完成审阅'));
-    if (!v.chapters().some(d => d.rel_path === doc.rel_path)) throw Error(tr('请选择当前作品的正文'));
+    if (v.chapterPosition(doc.rel_path) < 0) throw Error(tr('请选择当前作品的正文'));
     const file = note?.file || v.fileFor(doc);
     if (!file) throw Error(tr('找不到章节，请更新索引'));
     if (note) note.assertCurrent();
@@ -128,6 +129,7 @@ class Writer {
         v.doc.body.classList.add('ns-immersive-mode');
         v.doc.documentElement.classList.add('ns-writing-window');
         const opts = { signal: cancel.signal };
+        bindWindowBacking(v.doc, v.app.vault, cancel.signal);
         win.addEventListener('resize', () => this.fit(), opts);
         const resume = () => {
           if (v.doc.hidden || !this.imm) return;
@@ -172,7 +174,7 @@ class Writer {
       imm.follow.pause();
       imm.surface.classList.add('ns-writing-leaf');
       markWritingPath(imm, surface);
-      imm.doc = doc; imm.file = file; imm.dirty = false;
+      imm.doc = doc; imm.file = file; imm.dirty = false; imm.stats = null;
       imm.note = note;
       imm.baseline = initial;
       this.closeMenu();
@@ -242,14 +244,15 @@ class Writer {
     const saved = needsSave ? await this.v.app.vault.read(imm.file) : disk;
     if (normal(saved) !== normal(this.editor.getValue())) throw Error(tr('保存未完成，编辑器将保持打开。'));
     imm.baseline = saved; imm.dirty = false;
-    if (this.editorDoc) this.v.updateCount(this.editorDoc, saved);
+    const stats = this.updateStats(saved);
+    if (this.editorDoc) this.v.updateCount(this.editorDoc, saved, stats?.characters);
     this.status(tr('已保存'));
   }
   changed(editor, info) {
     const imm = this.imm;
     if (!imm || this.switching || editor !== this.editor || info.file?.path !== imm.file?.path) return;
+    if (!imm.dirty) this.status(tr('保存中'));
     imm.dirty = true;
-    this.status(tr('保存中'));
     clearTimeout(imm.countTimer);
     imm.countTimer = setTimeout(() => this.updateStats(), 160);
     imm.follow?.update();
@@ -264,32 +267,51 @@ class Writer {
       const matched = text.replace(/\r\n/g, '\n') === this.editor?.getValue().replace(/\r\n/g, '\n');
       if (matched || !imm.dirty) imm.baseline = text;
       if (matched) { imm.dirty = false; this.status(tr('已保存')); }
-      if (this.editorDoc) this.v.updateCount(this.editorDoc, text);
-      this.updateStats();
+      const stats = this.updateStats(matched ? text : undefined);
+      if (this.editorDoc) this.v.updateCount(this.editorDoc, text, matched ? stats?.characters : null);
     } catch (e) { this.status(tr('请核对文件')); }
   }
   status(text) {
     const node = this.imm?.root.querySelector('.ns-save-status');
-    if (node) node.textContent = text;
+    if (node && node.textContent !== text) node.textContent = text;
   }
-  updateStats() {
+  updateStats(markdown) {
     const imm = this.imm;
     if (!imm || !this.editor) return;
-    const text = bodyText(this.editor.getValue());
-    const n = count(Array.from(text).length);
-    for (const node of imm.root.querySelectorAll('.ns-ni-wc')) node.textContent = n + tr(' 字');
+    clearTimeout(imm.countTimer);
+    imm.countTimer = null;
+    const editor = this.editor;
+    // CodeMirror's immutable document also changes for edits made while
+    // switching, when the normal editor-change handler deliberately ignores them.
+    const document = editor.cm?.state?.doc;
+    const text = document ? markdown : markdown ?? editor.getValue();
+    const source = document ?? text;
+    if (!imm.stats || imm.statsSource !== source) {
+      imm.stats = textStats(text ?? editor.getValue());
+      imm.statsSource = source;
+    }
+    const stats = imm.stats;
+    const n = count(stats.characters) + tr(' 字');
+    for (const node of imm.root.querySelectorAll('.ns-ni-wc')) if (node.textContent !== n) node.textContent = n;
     const para = imm.root.querySelector('.ns-para');
-    if (para) para.textContent = count(text.split('\n').filter(x => x.trim()).length) + tr(' 个非空行');
+    if (para) {
+      const label = count(stats.nonemptyLines) + tr(' 个非空行');
+      if (para.textContent !== label) para.textContent = label;
+    }
     this.status(imm.dirty ? tr('保存中') : tr('已保存'));
+    return stats;
   }
 
-  refreshCatalog() {
+  refreshCatalog(changes = {}) {
     if (!this.imm) return;
-    const doc = this.v.chapters().find(d => d.rel_path === this.doc.rel_path);
-    if (!doc) return;
-    this.imm.doc = doc;
-    updateChapter(this);
-    this.space.refresh('index');
+    const index = this.v.chapterPosition(this.doc.rel_path);
+    if (index >= 0) {
+      const previous = this.imm.doc;
+      this.imm.doc = this.v.chapters()[index];
+      if (this.v.at === (previous.chapter_no ?? null)) this.v.at = this.imm.doc.chapter_no ?? null;
+      updateChapter(this);
+    }
+    this.space.refresh('index', changes);
   }
   render() {
     if (!this.imm) return;
@@ -325,7 +347,7 @@ class Writer {
   }
   closeMenu() {
     const imm = this.imm;
-    if (!imm) return;
+    if (!imm?.menu) return;
     if (imm.menu==='more') {
       const trigger=imm.root.querySelector('.ns-writing-more');
       trigger?.setAttribute('aria-expanded','false');
@@ -369,7 +391,7 @@ class Writer {
   }
   async step(delta) {
     const chapters = this.v.chapters();
-    const index = chapters.findIndex(d => d.rel_path === this.doc?.rel_path);
+    const index = this.v.chapterPosition(this.doc?.rel_path);
     if (index >= 0 && chapters[index + delta]) return this.open(chapters[index + delta]);
   }
   escape(e) {
